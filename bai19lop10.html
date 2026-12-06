@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aero-Hydro: Đấu Trường Lực Cản & Lực Nâng - Vật Lí 10 (Bài 19)</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Xử lý an toàn ngoại lệ kết nối WebSocket / SecurityError -->
+    <script>
+        window.addEventListener('error', function(e) {
+            if (e && e.message && (e.message.includes('WebSocket') || e.message.includes('SecurityError'))) {
+                e.preventDefault();
+                console.warn("[AeroHydroNet] Đã xử lý an toàn ngoại lệ kết nối.");
+                return true;
+            }
+        });
+    </script>
+
+    <!-- Font Awesome & Google Fonts sắc nét -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;0,800;1,700&family=Kanit:ital,wght@0,600;0,700;0,800;0,900;1,700&family=Nunito:ital,wght@0,700;0,800;0,900;0,1000;1,800&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <!-- KaTeX hiển thị công thức Toán & Vật lí chuẩn đẹp -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- Thư viện MQTT thời gian thực, SheetJS Excel, Confetti, QR Code -->
+    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        /* =========================================================================
+           DESIGN TOKENS: AERO-HYDRO STUDIO PRO (SÁNG BẦU TRỜI & TỐI DỊU BUỒNG LÁI)
+           ========================================================================= */
+        :root {
+            --bg-base: #eef7ff;
+            --bg-grid: rgba(2, 132, 199, 0.08);
+            --card-bg: rgba(255, 255, 255, 0.92);
+            --card-sub: #f4f9ff;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --border-subtle: rgba(14, 165, 233, 0.25);
+            --shadow-elevated: 0 22px 46px -14px rgba(14, 116, 144, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+            --header-bg: rgba(255, 255, 255, 0.88);
+            --table-head: #e8f4fd;
+            --input-bg: #f8fbff;
+            --canvas-border: #38bdf8;
+        }
+
+        body.theme-cockpit {
+            --bg-base: #071324;
+            --bg-grid: rgba(56, 189, 248, 0.1);
+            --card-bg: rgba(12, 26, 48, 0.9);
+            --card-sub: rgba(19, 39, 68, 0.8);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --border-subtle: rgba(56, 189, 248, 0.24);
+            --shadow-elevated: 0 24px 52px -12px rgba(2, 6, 23, 0.72), 0 0 0 1px rgba(56, 189, 248, 0.16);
+            --header-bg: rgba(10, 22, 42, 0.88);
+            --table-head: rgba(22, 44, 76, 0.95);
+            --input-bg: rgba(11, 24, 44, 0.94);
+            --canvas-border: rgba(56, 189, 248, 0.55);
+        }
+
+        html { font-size: 16px; }
+        @media (min-width: 640px) { html { font-size: 17px; } }
+        @media (min-width: 1024px) { html { font-size: 18px; } }
+        @media (min-width: 1536px) { html { font-size: 19px; } }
+
+        * {
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            transition: background-color 0.35s ease, color 0.3s ease;
+        }
+
+        .font-tech { font-family: 'Orbitron', 'Chakra Petch', monospace, sans-serif; }
+        .font-anime-title { font-family: 'Kanit', 'Chakra Petch', 'Nunito', sans-serif; }
+        .font-manga { font-family: 'Chakra Petch', 'Nunito', sans-serif; }
+
+        .katex { font-size: 1.06em; }
+        .katex .text { font-family: 'Nunito', sans-serif !important; }
+
+        /* =========================================================================
+           NỀN HẦM GIÓ KHÍ ĐỘNG HỌC & ĐẠI DƯƠNG ARCHIMEDES CÓ HOẠT ẢNH ĐỘNG
+           ========================================================================= */
+        .aero-hydro-bg {
+            background-image:
+                radial-gradient(circle at 12% 14%, rgba(14, 165, 233, 0.17) 0%, transparent 45%),
+                radial-gradient(circle at 88% 18%, rgba(20, 184, 166, 0.16) 0%, transparent 45%),
+                radial-gradient(circle at 50% 92%, rgba(59, 130, 246, 0.14) 0%, transparent 48%),
+                linear-gradient(var(--bg-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+            animation: tunnelGridFlow 20s linear infinite;
+        }
+
+        @keyframes tunnelGridFlow {
+            0% { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+            100% { background-position: 0 0, 0 0, 0 0, -68px 0, -68px 0; }
+        }
+
+        /* Đám mây ánh sáng nền trôi mượt */
+        .ambient-orb {
+            position: fixed;
+            border-radius: 9999px;
+            filter: blur(88px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.44;
+            will-change: transform;
+        }
+        .orb-sky {
+            width: 410px; height: 410px;
+            top: -115px; left: -90px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.56), transparent 70%);
+            animation: driftSky 14s ease-in-out infinite alternate;
+        }
+        .orb-ocean {
+            width: 440px; height: 440px;
+            bottom: -120px; right: -90px;
+            background: radial-gradient(circle, rgba(20, 184, 166, 0.52), transparent 70%);
+            animation: driftOcean 16s ease-in-out infinite alternate;
+        }
+        .orb-sun {
+            width: 300px; height: 300px;
+            top: 44%; left: 52%;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.28), transparent 70%);
+            animation: driftSun 12s ease-in-out infinite alternate;
+        }
+
+        @keyframes driftSky {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(85px, 50px) scale(1.15); }
+        }
+        @keyframes driftOcean {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(-75px, -45px) scale(1.14); }
+        }
+        @keyframes driftSun {
+            0% { transform: translate(-50%, -50%) scale(0.92); }
+            100% { transform: translate(-45%, -56%) scale(1.18); }
+        }
+
+        /* =========================================================================
+           TRANG TRÍ SÁT CHỦ ĐỀ BÀI 19: ĐƯỜNG DÒNG KHÍ ĐỘNG HỌC, BONG BÓNG NỔI & SÓNG NƯỚC
+           ========================================================================= */
+        .wind-tunnel-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .wind-streak {
+            position: absolute;
+            height: 2px;
+            border-radius: 99px;
+            background: linear-gradient(90deg, transparent, rgba(14, 165, 233, 0.42), rgba(20, 184, 166, 0.25), transparent);
+            animation: streakFly linear infinite;
+            will-change: transform, opacity;
+        }
+        body.theme-cockpit .wind-streak {
+            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.52), rgba(45, 212, 191, 0.3), transparent);
+        }
+        @keyframes streakFly {
+            0% { transform: translateX(-220px); opacity: 0; }
+            15% { opacity: 0.9; }
+            85% { opacity: 0.9; }
+            100% { transform: translateX(calc(100vw + 220px)); opacity: 0; }
+        }
+
+        /* Bọt khí nổi lên (biểu tượng lực đẩy Archimedes trong chất lỏng) */
+        .buoy-bubble {
+            position: absolute;
+            bottom: -36px;
+            border-radius: 9999px;
+            border: 1.5px solid rgba(14, 165, 233, 0.36);
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.75), rgba(56,189,248,0.16));
+            animation: bubbleRise linear infinite;
+            will-change: transform, opacity;
+        }
+        @keyframes bubbleRise {
+            0% { transform: translateY(0) translateX(0) scale(0.8); opacity: 0; }
+            15% { opacity: 0.65; }
+            50% { transform: translateY(-48vh) translateX(12px) scale(1); }
+            85% { opacity: 0.45; }
+            100% { transform: translateY(-96vh) translateX(-10px) scale(1.1); opacity: 0; }
+        }
+
+        /* Dải sóng nước mềm mại chuyển động ở chân màn hình */
+        .hydro-wave-strip {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 22px;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.42;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22' viewBox='0 0 96 22'%3E%3Cpath d='M0 12 Q24 2 48 12 T96 12 L96 22 L0 22 Z' fill='%230ea5e9' fill-opacity='0.28'/%3E%3Cpath d='M0 12 Q24 2 48 12 T96 12' fill='none' stroke='%230284c7' stroke-width='1.8'/%3E%3C/svg%3E");
+            background-repeat: repeat-x;
+            animation: waveGlide 8s linear infinite;
+        }
+        @keyframes waveGlide {
+            from { background-position: 0 0; }
+            to { background-position: 96px 0; }
+        }
+
+        /* Dải phân dòng khí động học trang trí mép thẻ */
+        .airflow-accent-bar {
+            height: 6px;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #0284c7, #14b8a6, #f59e0b, #38bdf8, #0284c7);
+            background-size: 250% 100%;
+            animation: airflowRibbon 5s linear infinite;
+        }
+        @keyframes airflowRibbon {
+            from { background-position: 0% 0; }
+            to { background-position: 200% 0; }
+        }
+
+        /* Thước đo cao độ / độ sâu chất lưu dưới khung Canvas */
+        .fluid-scale-bar {
+            background-image: repeating-linear-gradient(
+                90deg,
+                rgba(14, 165, 233, 0.35) 0px,
+                rgba(14, 165, 233, 0.35) 1.5px,
+                transparent 1.5px,
+                transparent 12px
+            );
+        }
+
+        /* Họa tiết mũi tên khí động học mờ góc ô đáp án */
+        .aero-corner-pattern {
+            background-image: radial-gradient(currentColor 1.2px, transparent 1.2px);
+            background-size: 7px 7px;
+        }
+
+        /* =========================================================================
+           THẺ GLASSMORPHISM CAO CẤP & VIỀN DẢI MÀU KHÍ ĐỘNG HỌC ĐỘNG
+           ========================================================================= */
+        .studio-header {
+            background: var(--header-bg);
+            backdrop-filter: blur(22px);
+            border: 1.5px solid var(--border-subtle);
+            box-shadow: 0 12px 32px -12px rgba(14, 116, 144, 0.16);
+        }
+
+        .aero-card-prism {
+            background: var(--card-bg);
+            backdrop-filter: blur(24px);
+            border: 2px solid transparent;
+            background-clip: padding-box;
+            box-shadow: var(--shadow-elevated), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+            border-radius: 1.65rem;
+            position: relative;
+        }
+        .aero-card-prism::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 1.76rem;
+            background: linear-gradient(125deg, #0ea5e9, #14b8a6, #f59e0b, #6366f1, #0ea5e9);
+            background-size: 300% 300%;
+            animation: prismFlow 6.5s linear infinite;
+            z-index: -1;
+        }
+
+        .aero-card-sky {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 2px solid rgba(14, 165, 233, 0.55);
+            box-shadow: var(--shadow-elevated), 0 5px 0 rgba(14, 165, 233, 0.22);
+            border-radius: 1.65rem;
+            transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.26s ease;
+        }
+
+        .aero-card-teal {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 2px solid rgba(20, 184, 166, 0.55);
+            box-shadow: var(--shadow-elevated), 0 5px 0 rgba(20, 184, 166, 0.22);
+            border-radius: 1.65rem;
+            transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.26s ease;
+        }
+
+        .aero-card-gold {
+            background: var(--card-bg);
+            backdrop-filter: blur(22px);
+            border: 2.5px solid #f59e0b;
+            box-shadow: 0 22px 46px -12px rgba(245, 158, 11, 0.26), 0 5px 0 rgba(245, 158, 11, 0.28);
+            border-radius: 1.65rem;
+        }
+
+        .sub-surface {
+            background: var(--card-sub);
+            border: 1.5px solid var(--border-subtle);
+        }
+
+        .text-main { color: var(--text-primary); }
+        .text-muted { color: var(--text-secondary); }
+
+        @keyframes prismFlow {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+
+        /* =========================================================================
+           HOẠT ẢNH CHUYỂN CẢNH, ĐÁP ÁN BẬT NẢY, LƯỚT CÁNH & ĐỒNG HỒ CAO ĐỘ
+           ========================================================================= */
+        main > section:not(.hidden) {
+            animation: screenSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes screenSlideUp {
+            0% { opacity: 0; transform: translateY(22px) scale(0.985); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes optCascade {
+            0% { opacity: 0; transform: translateY(14px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .opt-stagger-0 { animation: optCascade 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s both; }
+        .opt-stagger-1 { animation: optCascade 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.11s both; }
+        .opt-stagger-2 { animation: optCascade 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.18s both; }
+        .opt-stagger-3 { animation: optCascade 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both; }
+
+        @keyframes wingGlide {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-4px) rotate(2.5deg); }
+        }
+        .wing-glide { animation: wingGlide 2.8s ease-in-out infinite; }
+
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .gentle-float { animation: gentleFloat 2.6s ease-in-out infinite; }
+
+        @keyframes floatBobWave {
+            0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+            50% { transform: translateY(-5px) rotate(1.5deg); }
+        }
+        .float-bob-wave { animation: floatBobWave 3.2s ease-in-out infinite; }
+
+        @keyframes correctCelebrate {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.038); }
+            100% { transform: scale(1); }
+        }
+        .correct-pop { animation: correctCelebrate 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        @keyframes timerUrgent {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+        .timer-urgent { animation: timerUrgent 0.6s ease-in-out infinite; }
+
+        @keyframes podiumRise {
+            0% { transform: scaleY(0.15); opacity: 0; transform-origin: bottom; }
+            100% { transform: scaleY(1); opacity: 1; transform-origin: bottom; }
+        }
+        .podium-rise { animation: podiumRise 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+        @keyframes alertPulse {
+            0%, 100% { opacity: 0.9; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.015); }
+        }
+        .pulse-banner { animation: alertPulse 1.1s ease-in-out infinite; }
+
+        /* =========================================================================
+           4 MÀU PHÍM TRẮC NGHIỆM SIÊU DỄ NHÌN + VỆT SÁNG QUÉT
+           ========================================================================= */
+        .btn-opt-tile {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, opacity 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.08), 0 10px 22px -8px rgba(15, 23, 42, 0.1);
+        }
+        .btn-opt-tile::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -125%;
+            width: 65%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+            transform: skewX(-22deg);
+            transition: left 0.58s ease;
+            pointer-events: none;
+        }
+        .btn-opt-tile:hover:not(:disabled)::after { left: 145%; }
+        .btn-opt-tile:hover:not(:disabled) {
+            transform: translateY(-4px) scale(1.014);
+            box-shadow: 0 9px 0 rgba(15, 23, 42, 0.12), 0 16px 28px -8px rgba(15, 23, 42, 0.15);
+        }
+        .btn-opt-tile:active:not(:disabled) {
+            transform: translateY(2px) scale(0.988);
+            box-shadow: 0 2px 0 rgba(15, 23, 42, 0.12);
+        }
+
+        /* Chế độ Sáng Bầu Trời */
+        .opt-style-a {
+            background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+            border: 2px solid #fb7185;
+            color: #881337;
+        }
+        .opt-style-b {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 2px solid #38bdf8;
+            color: #0c4a6e;
+        }
+        .opt-style-c {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 2px solid #f59e0b;
+            color: #78350f;
+        }
+        .opt-style-d {
+            background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+            border: 2px solid #14b8a6;
+            color: #134e4a;
+        }
+
+        /* Chế độ Tối Dịu Buồng Lái */
+        body.theme-cockpit .opt-style-a {
+            background: linear-gradient(135deg, rgba(225, 29, 72, 0.25), rgba(136, 19, 55, 0.45));
+            border-color: #fb7185;
+            color: #fff1f2;
+        }
+        body.theme-cockpit .opt-style-b {
+            background: linear-gradient(135deg, rgba(2, 132, 199, 0.25), rgba(12, 74, 110, 0.45));
+            border-color: #38bdf8;
+            color: #f0f9ff;
+        }
+        body.theme-cockpit .opt-style-c {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.25), rgba(120, 53, 15, 0.45));
+            border-color: #fbbf24;
+            color: #fffbeb;
+        }
+        body.theme-cockpit .opt-style-d {
+            background: linear-gradient(135deg, rgba(13, 148, 136, 0.25), rgba(17, 94, 89, 0.45));
+            border-color: #2dd4bf;
+            color: #f0fdfa;
+        }
+
+        /* Nút CTA có vệt sáng lướt qua */
+        .btn-cta-shine {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+        }
+        .btn-cta-shine::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -115%;
+            width: 58%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            transform: skewX(-20deg);
+            transition: left 0.6s ease;
+            pointer-events: none;
+        }
+        .btn-cta-shine:hover:not(:disabled)::after { left: 145%; }
+        .btn-cta-shine:hover:not(:disabled) {
+            transform: translateY(-2.5px);
+            box-shadow: 0 16px 28px -8px rgba(14, 165, 233, 0.42);
+        }
+        .btn-cta-shine:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(14, 165, 233, 0.45); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(14, 165, 233, 0.85); }
+    </style>
+</head>
+<body class="aero-hydro-bg min-h-screen flex flex-col relative overflow-x-hidden selection:bg-sky-200 selection:text-sky-950">
+
+    <!-- HIỆU ỨNG TRƯỜNG ÁNH SÁNG NỀN CHUYỂN ĐỘNG -->
+    <div class="ambient-orb orb-sky"></div>
+    <div class="ambient-orb orb-ocean"></div>
+    <div class="ambient-orb orb-sun"></div>
+
+    <!-- TRANG TRÍ NỀN SÁT CHỦ ĐỀ BÀI 19: LUỒNG GIÓ KHÍ ĐỘNG HỌC & BỌT KHÍ ARCHIMEDES -->
+    <div class="wind-tunnel-overlay" aria-hidden="true">
+        <div class="wind-streak" style="top: 14%; width: 170px; animation-duration: 7.5s; animation-delay: 0s;"></div>
+        <div class="wind-streak" style="top: 29%; width: 230px; animation-duration: 9.2s; animation-delay: -3s;"></div>
+        <div class="wind-streak" style="top: 48%; width: 145px; animation-duration: 6.8s; animation-delay: -1.5s;"></div>
+        <div class="wind-streak" style="top: 67%; width: 205px; animation-duration: 8.6s; animation-delay: -5s;"></div>
+        <div class="wind-streak" style="top: 82%; width: 165px; animation-duration: 10s; animation-delay: -2.2s;"></div>
+
+        <div class="buoy-bubble" style="left: 9%; width: 16px; height: 16px; animation-duration: 11s; animation-delay: 0s;"></div>
+        <div class="buoy-bubble" style="left: 24%; width: 11px; height: 11px; animation-duration: 9s; animation-delay: -4s;"></div>
+        <div class="buoy-bubble" style="left: 74%; width: 18px; height: 18px; animation-duration: 13s; animation-delay: -2s;"></div>
+        <div class="buoy-bubble" style="left: 88%; width: 13px; height: 13px; animation-duration: 10s; animation-delay: -6s;"></div>
+    </div>
+
+    <!-- DẢI SÓNG CHẤT LƯU CHUYỂN ĐỘNG Ở CHÂN TRANG -->
+    <div class="hydro-wave-strip" aria-hidden="true"></div>
+
+    <!-- THANH ĐIỀU KHIỂN NỔI HIỆN ĐẠI (FLOATING AERO-HYDRO HEADER) -->
+    <header class="w-full px-3 sm:px-6 pt-3 z-40 sticky top-0">
+        <div class="max-w-6xl mx-auto studio-header rounded-2xl px-4 py-2.5 flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center gap-3">
+                <!-- Biểu tượng Cánh Máy Bay & Dòng Khí Động Học SVG -->
+                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-sky-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-md border-2 border-white/85 flex-shrink-0">
+                    <svg class="w-8 h-8 wing-glide" viewBox="0 0 48 48" fill="none">
+                        <path d="M8 29 C14 19, 28 17, 40 24 C30 27, 18 29, 8 29 Z" fill="#ffffff" stroke="#e0f2fe" stroke-width="1.6"/>
+                        <path d="M6 16 C16 11, 28 11, 41 16" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 3"/>
+                        <path d="M24 20 L24 8" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round"/>
+                        <polygon points="24,4 20,10 28,10" fill="#6ee7b7"/>
+                        <path d="M10 36 Q18 32 26 36 T42 36" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 font-manga text-[10px] sm:text-xs font-black uppercase tracking-wider border border-sky-400/40">
+                            ✈️ VẬT LÍ 10 • BÀI 19: LỰC CẢN & LỰC NÂNG
+                        </span>
+                        <span id="headerPinBadge" class="hidden px-2.5 py-0.5 rounded-md bg-teal-500/15 text-teal-700 font-tech text-xs font-black border border-teal-400/50">
+                            PIN: <strong id="headerLivePin" class="text-rose-500">----</strong>
+                        </span>
+                    </div>
+                    <h1 class="font-anime-title text-sm sm:text-lg md:text-xl text-main tracking-wide leading-tight uppercase font-black">
+                        AERO-HYDRO: ĐẤU TRƯỜNG LỰC CẢN & LỰC NÂNG CHẤT LƯU
+                    </h1>
+                </div>
+            </div>
+
+            <!-- Thanh Hành Trình Bay 10 Chặng (Hiện khi thi đấu) -->
+            <div id="headerProgressStrip" class="hidden lg:flex flex-col gap-1 sub-surface px-3 py-1.5 rounded-xl">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[9px] font-manga font-black text-muted uppercase">HÀNH TRÌNH BAY:</span>
+                    <div id="headerStepDots" class="flex items-center gap-1"></div>
+                </div>
+                <div class="w-full h-1 rounded-full fluid-scale-bar opacity-65"></div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Nút Chuyển Nhanh Giao Diện Sáng / Buồng Lái Đêm -->
+                <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 h-10 rounded-xl sub-surface hover:border-sky-400 text-main text-xs font-black flex items-center gap-1.5 transition" title="Chuyển chế độ Sáng / Buồng lái đêm">
+                    <i class="fa-solid fa-moon text-indigo-500 text-sm" id="themeIcon"></i>
+                    <span class="hidden md:inline font-manga" id="themeLabel">TỐI DỊU</span>
+                </button>
+                <!-- Nút Toàn Màn Hình cho máy chiếu lớp học -->
+                <button id="fsToggleBtn" onclick="toggleFullscreen()" class="hidden sm:flex p-2 w-10 h-10 rounded-xl sub-surface hover:border-teal-400 text-teal-600 text-sm font-bold items-center justify-center transition" title="Bật/Tắt toàn màn hình">
+                    <i class="fa-solid fa-expand text-sm" id="fsIcon"></i>
+                </button>
+                <!-- Nút Bật/Tắt Âm Thanh -->
+                <button id="sfxToggleBtn" onclick="toggleAudio()" class="p-2 w-10 h-10 rounded-xl sub-surface hover:border-sky-400 text-sky-500 text-sm font-bold flex items-center justify-center transition" title="Bật/Tắt âm thanh">
+                    <i class="fa-solid fa-volume-high text-sky-500 text-base" id="sfxIcon"></i>
+                </button>
+                <button onclick="window.location.reload()" class="btn-cta-shine px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-teal-500 to-indigo-600 text-xs font-black flex items-center gap-1.5 transition text-white shadow-md">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline font-manga">TRANG CHỦ</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- THÔNG BÁO NỔI (TOAST) -->
+    <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black shadow-xl transition-all duration-300 opacity-0 pointer-events-none border-2"></div>
+
+    <main class="flex-1 flex flex-col p-3 sm:p-5 max-w-6xl w-full mx-auto justify-center z-10 relative">
+
+        <!-- 0. MÀN HÌNH CHỌN VAI TRÒ -->
+        <section id="roleSelectScreen" class="w-full max-w-5xl mx-auto my-auto flex flex-col gap-5">
+            <div class="aero-card-prism p-6 sm:p-8 text-center overflow-hidden">
+                <div class="airflow-accent-bar w-48 mx-auto mb-3.5 opacity-90"></div>
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/12 border border-sky-400/50 text-sky-700 font-black text-xs mb-3 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>
+                    <span>✈️ VẬT LÍ 10 – KẾT NỐI TRI THỨC • BÀI 19: LỰC CẢN $F_c$ • LỰC NÂNG $F_n$ • ARCHIMEDES $F_A = \rho g V$</span>
+                </div>
+                <h2 class="text-2xl sm:text-4xl md:text-5xl font-anime-title font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-teal-500 to-indigo-600 tracking-wide uppercase">
+                    HẦM GIÓ KHÍ ĐỘNG HỌC & BỂ THỬ LỰC ĐẨY ARCHIMEDES
+                </h2>
+                <p class="text-xs sm:text-base text-muted max-w-3xl mx-auto mt-2.5 font-bold leading-relaxed">
+                    Khám phá chất lưu (lỏng & khí), lực cản ngược chiều vận tốc, thiết kế khí động học thuôn dài, vận tốc giới hạn khi nhảy dù, lực nâng cánh máy bay và lực đẩy Archimedes $F_A = \rho g V$.<br>
+                    • Giải đúng: Đạt độ cao cất cánh chuẩn <span class="text-emerald-600 font-black">+100 m (+100 Điểm)</span> • Sai lần 1: <span class="text-amber-600 font-black">Nhiễu động không khí (-25 m)</span> • Sai lần 2 liên tiếp: <span class="text-rose-600 font-black">Thất tốc mất lực nâng (-75 m)</span>!
+                </p>
+
+                <!-- SƠ ĐỒ THÍ NGHIỆM ĐỘNG ĐẶC TRƯNG BÀI 19: MÁY BAY TRONG HẦM GIÓ & KHỐI GỖ NỔI ARCHIMEDES -->
+                <div class="mt-4 mx-auto max-w-3xl sub-surface rounded-2xl p-3 sm:p-4 relative overflow-hidden">
+                    <svg class="w-full h-28 sm:h-32" viewBox="0 0 680 124" fill="none" role="img" aria-label="Sơ đồ minh họa lực nâng cánh máy bay và lực đẩy Archimedes trong chất lưu">
+                        <!-- Đường phân cách 2 khoang thí nghiệm: Hầm gió (Trái) & Bể nước (Phải) -->
+                        <line x1="355" y1="10" x2="355" y2="114" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5"/>
+
+                        <!-- KHOANG TRÁI: MÁY BAY BAY NGANG TRONG HẦM GIÓ -->
+                        <text x="16" y="18" fill="#0284c7" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">KHOANG 1: KHÍ ĐỘNG HỌC</text>
+                        <!-- Đường dòng không khí uốn quanh máy bay -->
+                        <path d="M14 48 Q115 36 182 46 T334 48" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="8 5"/>
+                        <path d="M14 88 Q115 96 182 88 T334 88" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="8 5"/>
+                        <g class="wing-glide">
+                            <!-- Thân máy bay thuôn khí động học -->
+                            <path d="M115 68 L225 60 C248 60, 260 64, 265 68 C260 72, 248 76, 225 76 L115 72 L96 54 L108 54 L124 64 Z" fill="#0ea5e9" stroke="#0369a1" stroke-width="2"/>
+                            <!-- Cánh nâng -->
+                            <path d="M168 68 L198 68 L180 86 L156 86 Z" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.8"/>
+                            <!-- Lực nâng F_n (hướng lên) -->
+                            <line x1="185" y1="60" x2="185" y2="24" stroke="#10b981" stroke-width="3.2" stroke-linecap="round"/>
+                            <polygon points="185,18 179,28 191,28" fill="#10b981"/>
+                            <text x="195" y="32" fill="#059669" font-size="11" font-weight="900" font-family="Orbitron, monospace">F⃗ nâng</text>
+                            <!-- Trọng lực P (hướng xuống) -->
+                            <line x1="185" y1="76" x2="185" y2="110" stroke="#e11d48" stroke-width="3.2" stroke-linecap="round"/>
+                            <polygon points="185,116 179,106 191,106" fill="#e11d48"/>
+                            <text x="195" y="110" fill="#e11d48" font-size="11" font-weight="900" font-family="Orbitron, monospace">P⃗</text>
+                            <!-- Lực đẩy F_đ (phải) -->
+                            <line x1="266" y1="68" x2="318" y2="68" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/>
+                            <polygon points="324,68 314,62 314,74" fill="#0284c7"/>
+                            <text x="275" y="59" fill="#0284c7" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">F⃗ đẩy</text>
+                            <!-- Lực cản F_c (trái) -->
+                            <line x1="102" y1="68" x2="48" y2="68" stroke="#f97316" stroke-width="3" stroke-linecap="round"/>
+                            <polygon points="42,68 52,62 52,74" fill="#f97316"/>
+                            <text x="44" y="59" fill="#ea580c" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">F⃗ cản</text>
+                        </g>
+
+                        <!-- KHOANG PHẢI: LỰC ĐẨY ARCHIMEDES TRONG CHẤT LỎNG -->
+                        <text x="374" y="18" fill="#0d9488" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">KHOANG 2: LỰC ĐẨY ARCHIMEDES</text>
+                        <!-- Mặt nước bể thử -->
+                        <rect x="374" y="66" width="290" height="48" rx="8" fill="#38bdf8" fill-opacity="0.24"/>
+                        <path d="M374 66 Q410 60 446 66 T518 66 T590 66 T664 66" stroke="#0284c7" stroke-width="2.4" fill="none"/>
+                        <text x="588" y="84" fill="#0369a1" font-size="10.5" font-weight="800" font-family="Nunito, sans-serif">Nước (ρ)</text>
+
+                        <!-- Khối gỗ nổi bồng bềnh -->
+                        <g class="float-bob-wave">
+                            <rect x="468" y="42" width="84" height="48" rx="8" fill="#f59e0b" fill-opacity="0.88" stroke="#b45309" stroke-width="2.4"/>
+                            <!-- Phần chìm V -->
+                            <rect x="470" y="66" width="80" height="22" rx="4" fill="#0284c7" fill-opacity="0.22"/>
+                            <text x="510" y="60" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">VẬT NỔI</text>
+                            <text x="510" y="81" text-anchor="middle" fill="#78350f" font-size="9.5" font-weight="900" font-family="Nunito, sans-serif">V chìm</text>
+
+                            <!-- Lực đẩy Archimedes F_A hướng lên -->
+                            <line x1="510" y1="64" x2="510" y2="24" stroke="#0d9488" stroke-width="3.4" stroke-linecap="round"/>
+                            <polygon points="510,18 504,28 516,28" fill="#0d9488"/>
+                            <text x="520" y="34" fill="#0f766e" font-size="11" font-weight="900" font-family="Orbitron, monospace">F⃗_A = ρgV</text>
+
+                            <!-- Trọng lực P hướng xuống -->
+                            <line x1="510" y1="74" x2="510" y2="108" stroke="#e11d48" stroke-width="3.2" stroke-linecap="round"/>
+                            <polygon points="510,114 504,104 516,104" fill="#e11d48"/>
+                            <text x="520" y="108" fill="#e11d48" font-size="10.5" font-weight="900" font-family="Orbitron, monospace">P⃗ = mg</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- 3 Thẻ Điểm Nhấn Kiến Thức Nhanh -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 text-left">
+                    <div class="sub-surface p-3 rounded-xl flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-lg bg-sky-500/15 text-sky-600 flex items-center justify-center font-tech font-black text-xs">F_c</span>
+                        <div>
+                            <div class="text-xs font-black text-main">Lực cản ngược chiều $\vec{v}$</div>
+                            <div class="text-[11px] text-muted font-bold">Tăng khi $v$ tăng; thân thuôn giảm $F_c$</div>
+                        </div>
+                    </div>
+                    <div class="sub-surface p-3 rounded-xl flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-tech font-black text-xs">F_n</span>
+                        <div>
+                            <div class="text-xs font-black text-main">Lực nâng & Vận tốc giới hạn</div>
+                            <div class="text-[11px] text-muted font-bold">Bay thẳng đều: $F_n = P$; rơi đều: $\sum F = 0$</div>
+                        </div>
+                    </div>
+                    <div class="sub-surface p-3 rounded-xl flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-lg bg-teal-500/15 text-teal-600 flex items-center justify-center font-tech font-black text-xs">ρgV</span>
+                        <div>
+                            <div class="text-xs font-black text-main">Lực đẩy Archimedes</div>
+                            <div class="text-[11px] text-muted font-bold">$F_A = \rho g V$ (đơn vị: $\text{N}$, hướng lên)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <!-- Cột Máy Chiếu (Host) -->
+                <button onclick="initHostMode()" class="aero-card-sky p-6 sm:p-8 text-left hover:-translate-y-2 transition group flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500"></div>
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="px-3 py-1 rounded-lg bg-sky-500/15 text-sky-700 font-tech text-xs font-black border border-sky-400/40">FLIGHT DECK • HOST</span>
+                            <div class="w-14 h-14 rounded-2xl bg-sky-500/15 border-2 border-sky-400 flex items-center justify-center group-hover:scale-110 transition gentle-float text-sky-600">
+                                <!-- SVG Màn Hình Hầm Gió -->
+                                <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none">
+                                    <rect x="6" y="8" width="36" height="24" rx="5" stroke="currentColor" stroke-width="3" fill="currentColor" fill-opacity="0.1"/>
+                                    <path d="M12 20 C18 14, 28 14, 36 20" stroke="#0d9488" stroke-width="2.6" stroke-linecap="round"/>
+                                    <path d="M18 23 L30 23" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/>
+                                    <path d="M18 38 L30 38 M24 32 L24 38" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <h3 class="text-xl sm:text-2xl font-anime-title font-black text-main uppercase">ĐÀI KIỂM SOÁT (MÁY CHIẾU)</h3>
+                        <p class="text-xs sm:text-sm text-muted mt-2 font-semibold leading-relaxed">
+                            Trình chiếu Mã PIN & QR, chạy 5 mô phỏng chất lưu động (Hầm gió thân thuôn, Nhảy dù mở tán, Máy bay 4 lực, Bể thử Archimedes $F_A = \rho g V$, Khí cầu lơ lửng) và xuất Excel.
+                        </p>
+                    </div>
+                    <div class="btn-cta-shine mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-anime-title text-center text-sm font-black uppercase tracking-wider shadow-lg">
+                        MỞ ĐÀI KIỂM SOÁT MÁY CHIẾU ✈️
+                    </div>
+                </button>
+
+                <!-- Cột Điện Thoại (Player) -->
+                <button onclick="initPlayerMode()" class="aero-card-teal p-6 sm:p-8 text-left hover:-translate-y-2 transition group flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-teal-500 via-emerald-400 to-sky-500"></div>
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="px-3 py-1 rounded-lg bg-teal-500/15 text-teal-700 font-tech text-xs font-black border border-teal-400/40">PILOT PAD • PLAYER</span>
+                            <div class="w-14 h-14 rounded-2xl bg-teal-500/15 border-2 border-teal-400 flex items-center justify-center group-hover:scale-110 transition gentle-float text-teal-600">
+                                <!-- SVG Đồng Hồ Cao Độ / Khí Áp Kế -->
+                                <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none">
+                                    <circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="3" fill="currentColor" fill-opacity="0.1"/>
+                                    <path d="M12 24 H16 M32 24 H36 M24 12 V16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                                    <line x1="24" y1="24" x2="32" y2="17" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+                                    <circle cx="24" cy="24" r="3" fill="currentColor"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <h3 class="text-xl sm:text-2xl font-anime-title font-black text-main uppercase">BUỒNG LÁI PHI CÔNG (ĐIỆN THOẠI)</h3>
+                        <p class="text-xs sm:text-sm text-muted mt-2 font-semibold leading-relaxed">
+                            Quét mã QR hoặc nhập mã PIN để đồng bộ cảm biến cao độ, giải nhanh 10 câu trắc nghiệm Bài 19: Lực cản và Lực nâng trên lưới 4 phím siêu nhạy.
+                        </p>
+                    </div>
+                    <div class="btn-cta-shine mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-anime-title text-center text-sm font-black uppercase tracking-wider shadow-lg">
+                        KẾT NỐI TAY CẦM HỌC SINH 🚀
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- 1. MÀN HÌNH SẢNH CHỜ MÁY CHIẾU (HOST LOBBY) -->
+        <section id="hostLobbyScreen" class="w-full max-w-5xl mx-auto aero-card-prism p-6 sm:p-8 my-auto hidden flex flex-col gap-5">
+            <div class="flex flex-wrap items-center justify-between border-b border-slate-300/40 pb-3.5 gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-3.5 h-3.5 rounded-full bg-sky-500 animate-ping"></span>
+                    <span class="font-anime-title text-base sm:text-xl text-main uppercase font-black">
+                        SẢNH CHỜ THÍ NGHIỆM: BÀI 19 – LỰC CẢN VÀ LỰC NÂNG (VẬT LÍ 10)
+                    </span>
+                </div>
+                <div class="px-4 py-1.5 rounded-xl bg-sky-500/12 border border-sky-400/50 text-xs sm:text-sm font-black text-main">
+                    Phi đội tham gia: <span class="text-sky-600 font-tech text-xl" id="hostPlayerCountNum">0</span> đội
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div class="lg:col-span-5 p-5 rounded-2xl sub-surface flex flex-col items-center justify-between text-center gap-3">
+                    <div>
+                        <span class="text-xs font-black text-sky-600 uppercase tracking-widest block font-manga">MÃ PHÒNG HẦM GIÓ (PIN)</span>
+                        <div class="flex items-center justify-center gap-2.5 mt-2">
+                            <span id="hostPinDisplay" class="text-4xl sm:text-6xl font-tech font-black text-sky-600 px-6 py-2 rounded-2xl bg-white border-2 border-sky-400 tracking-widest shadow-sm">
+                                ----
+                            </span>
+                            <button onclick="copyJoinLink()" class="p-3.5 rounded-2xl bg-white hover:bg-sky-50 text-sky-600 border border-slate-200 text-base font-bold transition shadow-sm" title="Sao chép link">
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center bg-white p-3.5 rounded-2xl shadow-md border-4 border-teal-400">
+                        <div onclick="openQrModal()" class="cursor-pointer hover:opacity-90 transition">
+                            <div id="hostQrCodeBox" class="w-[136px] h-[136px] flex items-center justify-center overflow-hidden"></div>
+                        </div>
+                        <button onclick="openQrModal()" class="text-xs font-black text-slate-700 mt-2 flex items-center gap-1.5 hover:text-sky-600 font-manga">
+                            <i class="fa-solid fa-expand"></i> Phóng To Mã QR
+                        </button>
+                    </div>
+                    <p class="text-xs text-muted font-bold">Học sinh quét QR hoặc mở Tab mới nhập mã PIN để đồng bộ buồng lái.</p>
+                </div>
+
+                <div class="lg:col-span-7 flex flex-col justify-between gap-4">
+                    <div class="p-5 rounded-2xl sub-surface flex-1 flex flex-col">
+                        <div class="flex justify-between items-center border-b border-slate-300/40 pb-2.5 mb-3">
+                            <span class="text-xs sm:text-sm font-black text-main uppercase font-anime-title">Các phi đội kỹ sư đã sẵn sàng</span>
+                            <span class="text-xs font-manga font-black text-teal-600">MỤC TIÊU: ĐỘ CAO 1000 m</span>
+                        </div>
+                        <div class="flex-1 min-h-[180px] max-h-[240px] overflow-y-auto p-2 flex flex-col justify-center">
+                            <p class="text-sm text-muted italic text-center font-bold" id="emptyPlayerMsg">Đang chờ tín hiệu từ điện thoại học sinh...</p>
+                            <div class="flex flex-wrap gap-2 items-center justify-center" id="hostPlayerListContainer"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="flex gap-2 w-full sm:w-auto">
+                            <button onclick="addDemoBots(4)" type="button" class="px-4 py-3 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 text-sky-600 text-xs sm:text-sm font-black border border-sky-400/50 transition flex items-center gap-2 flex-1 sm:flex-none justify-center font-manga">
+                                <i class="fa-solid fa-robot"></i> +4 Đội Bot Mẫu
+                            </button>
+                            <button onclick="clearDemoBots()" type="button" class="px-3.5 py-3 rounded-xl sub-surface hover:text-rose-500 text-muted text-xs sm:text-sm font-black transition" title="Xóa danh sách">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+
+                        <button onclick="hostStartGame()" id="hostStartBtn" class="btn-cta-shine w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 via-teal-500 to-indigo-600 text-white font-anime-title text-sm sm:text-base uppercase tracking-wider transition shadow-lg disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2 font-black" disabled>
+                            <span>KHỞI ĐỘNG HẦM GIÓ</span>
+                            <i class="fa-solid fa-plane-departure text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. MÀN HÌNH THI ĐẤU MÁY CHIẾU (TRÁI: MÔ PHỎNG 5 CỘT • PHẢI: CÂU HỎI & LƯỚI 2x2 7 CỘT) -->
+        <section id="hostQuestionScreen" class="w-full max-w-6xl mx-auto flex flex-col gap-3.5 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+                <!-- CỘT TRÁI (5 CỘT): MÔ PHỎNG HẦM GIÓ, NHẢY DÙ, MÁY BAY, ARCHIMEDES & KHÍ CẦU -->
+                <div class="lg:col-span-5 aero-card-teal p-4 flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between border-b border-slate-300/40 pb-2">
+                        <span id="simHeaderTitle" class="text-xs font-anime-title uppercase text-teal-600 font-black flex items-center gap-1.5">
+                            <i class="fa-solid fa-wind text-sky-500"></i> MÔ PHỎNG CHẤT LƯU
+                        </span>
+                        <span id="simLiveFormulaTag" class="font-tech text-[10px] text-sky-700 bg-sky-100 px-2 py-0.5 rounded border border-sky-300 font-bold">
+                            F_A = ρ · g · V
+                        </span>
+                    </div>
+
+                    <!-- Khung Canvas Mô Phỏng Trực Quan + Thước đo cao độ / áp suất chất lưu -->
+                    <div class="w-full flex flex-col rounded-2xl border-2 overflow-hidden shadow-inner" style="border-color: var(--canvas-border);">
+                        <div class="w-full h-64 sm:h-72 relative overflow-hidden">
+                            <canvas id="aeroHydroCanvas" class="w-full h-full block"></canvas>
+
+                            <!-- Cảnh báo 1: Nhiễu động không khí -->
+                            <div id="simWarningAlert" class="absolute inset-0 bg-amber-50/94 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 hidden z-20 pulse-banner border-2 border-amber-400">
+                                <span class="text-4xl">⚠️🌪️</span>
+                                <h3 class="font-anime-title font-black text-amber-700 text-lg uppercase mt-1">NHIỄU ĐỘNG DÒNG CHẤT LƯU!</h3>
+                                <p class="text-xs text-amber-900 font-bold mt-1">Có đội nhầm chiều lực cản, điều kiện vận tốc giới hạn hoặc công thức $F_A = \rho g V$!</p>
+                            </div>
+
+                            <!-- Cảnh báo 2: Thất tốc mất lực nâng -->
+                            <div id="simPopAlert" class="absolute inset-0 bg-rose-50/95 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 hidden z-20 border-2 border-rose-400">
+                                <span class="text-5xl animate-bounce">💥</span>
+                                <h3 class="font-anime-title font-black text-rose-600 text-xl uppercase mt-1">THẤT TỐC MẤT LỰC NÂNG!</h3>
+                                <p class="text-xs text-rose-900 font-bold mt-1">Sai số liên tiếp gây dòng khí rối loạn, máy bay giảm độ cao đột ngột!</p>
+                            </div>
+
+                            <!-- Cảnh báo 3: Chìm tàu vượt tải -->
+                            <div id="simSpikeAlert" class="absolute inset-0 bg-sky-50/95 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 hidden z-20 border-2 border-sky-400">
+                                <span class="text-5xl animate-bounce">🌊⚠️</span>
+                                <h3 class="font-anime-title font-black text-sky-700 text-xl uppercase mt-1">QUÁ TẢI LỰC ĐẨY ARCHIMEDES!</h3>
+                                <p class="text-xs text-sky-900 font-bold mt-1">Trọng lượng vượt quá lực đẩy chất lưu khiến vật chìm sâu!</p>
+                            </div>
+
+                            <!-- Thông báo 4: Cân bằng khí động học hoàn hảo -->
+                            <div id="simSuccessAlert" class="absolute inset-0 bg-emerald-50/93 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 hidden z-20 border-2 border-emerald-400">
+                                <span class="text-4xl animate-bounce">✈️✨</span>
+                                <h3 class="font-anime-title font-black text-emerald-700 text-xl uppercase mt-1">LỰC NÂNG & LỰC CẢN CHUẨN XÁC!</h3>
+                                <p class="text-xs text-emerald-900 font-bold mt-1">Phân tích hoàn hảo tương tác giữa vật và môi trường chất lưu!</p>
+                            </div>
+                        </div>
+                        <!-- Thước đo dòng chảy / cao độ thí nghiệm -->
+                        <div class="w-full h-5 sub-surface border-t border-slate-300/40 px-2 flex items-center justify-between text-[9px] font-tech font-bold text-muted fluid-scale-bar">
+                            <span>0 m</span>
+                            <span>HẦM GIÓ</span>
+                            <span>•</span>
+                            <span>BỂ ARCHIMEDES</span>
+                            <span>1000 m</span>
+                        </div>
+                    </div>
+
+                    <!-- 3 Ô Chỉ Số Trực Tiếp -->
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="p-2 rounded-xl bg-sky-500/10 border border-sky-400/35">
+                            <span class="text-[9px] text-sky-600 font-manga block uppercase font-black">MÔ HÌNH</span>
+                            <span id="hostSimModeText" class="font-manga font-black text-main text-[11px] truncate block">CHẤT LƯU</span>
+                        </div>
+                        <div class="p-2 rounded-xl bg-teal-500/10 border border-teal-400/35">
+                            <span class="text-[9px] text-teal-600 font-manga block uppercase font-black">ĐỘ CAO TB</span>
+                            <span id="hostAvgAltText" class="font-tech font-black text-teal-600 text-xs sm:text-sm">0 m</span>
+                        </div>
+                        <div class="p-2 rounded-xl bg-indigo-500/10 border border-indigo-400/35">
+                            <span class="text-[9px] text-indigo-600 font-manga block uppercase font-black">ĐÃ NỘP BÀI</span>
+                            <span class="font-tech font-black text-indigo-600 text-xs sm:text-sm"><span id="hostAnsweredCount">0</span>/<span id="hostTotalPlayersCount">0</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Trạng thái trực tiếp các đội + Nút chốt câu nhanh -->
+                    <div class="sub-surface rounded-xl p-2.5">
+                        <div class="flex justify-between items-center text-[10px] font-manga text-muted mb-1.5 font-black">
+                            <span>TRẠNG THÁI CÁC PHI ĐỘI</span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-emerald-600 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> LIVE</span>
+                                <button onclick="hostEndQuestionRound()" id="hostSkipTimerBtn" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 border border-sky-400/40 transition font-black">
+                                    CHỐT NGAY
+                                </button>
+                            </div>
+                        </div>
+                        <div id="hostLiveSquadGrid" class="grid grid-cols-2 gap-1.5 max-h-[92px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI (7 CỘT): CÂU HỎI, ĐỒNG HỒ CAO ĐỘ BUỒNG LÁI SVG & LƯỚI ĐÁP ÁN 2x2 -->
+                <div class="lg:col-span-7 flex flex-col gap-3.5">
+                    <div class="aero-card-sky p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                        <div>
+                            <!-- Header Câu hỏi + Đồng hồ kiểu Cao Độ Kế Hàng Không -->
+                            <div class="flex items-center justify-between gap-3 mb-2.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span id="hostQCounterBadge" class="px-3 py-1 rounded-lg text-xs font-tech font-black bg-gradient-to-r from-sky-500 to-teal-500 text-white shadow-sm">
+                                        CÂU 1 / 10
+                                    </span>
+                                    <span id="hostQCategory" class="text-xs sm:text-sm font-black text-muted font-anime-title">
+                                        Câu 1. Khái niệm chất lưu
+                                    </span>
+                                </div>
+
+                                <!-- Đồng hồ đếm ngược kiểu Cao Độ Kế (Aviation Altimeter Dial) -->
+                                <div id="hostTimerWrap" class="relative w-16 h-16 flex items-center justify-center flex-shrink-0 rounded-full sub-surface shadow-sm">
+                                    <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                                        <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5.5"></circle>
+                                        <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(14,165,233,0.38)" stroke-width="1.5" stroke-dasharray="2 5.5"></circle>
+                                        <circle id="hostTimerRing" cx="32" cy="32" r="27" fill="none" stroke="#0ea5e9" stroke-width="5.5" stroke-linecap="round"
+                                            stroke-dasharray="169.65" stroke-dashoffset="0" style="transition: stroke-dashoffset 0.95s linear, stroke 0.3s ease;"></circle>
+                                    </svg>
+                                    <div class="absolute flex flex-col items-center leading-none">
+                                        <span id="hostTimerText" class="font-tech font-black text-base text-main">30</span>
+                                        <span class="text-[8px] font-manga font-black text-muted uppercase">GIÂY</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Thanh tiến độ thời gian khí động học -->
+                            <div class="w-full h-2.5 bg-slate-200/70 rounded-full overflow-hidden mb-3.5 p-0.5">
+                                <div id="hostTimerBar" class="h-full bg-gradient-to-r from-sky-500 via-teal-400 to-amber-500 transition-all duration-1000 rounded-full" style="width: 100%"></div>
+                            </div>
+
+                            <!-- Nội dung câu hỏi -->
+                            <h2 id="hostQuestionTitle" class="text-lg sm:text-xl md:text-2xl font-black text-main leading-relaxed font-anime-title">
+                                Đang tải câu hỏi...
+                            </h2>
+                        </div>
+
+                        <!-- Lưới 2x2 cho 4 phương án A, B, C, D -->
+                        <div id="hostMcqGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <!-- A -->
+                            <div id="hostOptCard0" class="p-4 rounded-2xl opt-style-a flex flex-col justify-between gap-2 btn-opt-tile">
+                                <div class="absolute top-0 right-0 w-14 h-14 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                                <div class="flex items-center justify-between gap-2.5 relative z-10">
+                                    <div class="flex items-center gap-3 flex-1">
+                                        <span class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center font-tech text-base font-black flex-shrink-0 shadow-sm">A</span>
+                                        <span id="hostOptText0" class="text-sm sm:text-base font-black break-words flex-1">Phương án A</span>
+                                    </div>
+                                    <span id="hostOptBadge0" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-anime-title text-xs font-black whitespace-nowrap shadow">✓ ĐÚNG</span>
+                                </div>
+                                <div id="hostOptStatWrap0" class="hidden w-full bg-white/75 rounded-full h-2 overflow-hidden border border-rose-300/60 relative z-10">
+                                    <div id="hostOptBar0" class="bg-rose-500 h-full transition-all duration-700" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- B -->
+                            <div id="hostOptCard1" class="p-4 rounded-2xl opt-style-b flex flex-col justify-between gap-2 btn-opt-tile">
+                                <div class="absolute top-0 right-0 w-14 h-14 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                                <div class="flex items-center justify-between gap-2.5 relative z-10">
+                                    <div class="flex items-center gap-3 flex-1">
+                                        <span class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center font-tech text-base font-black flex-shrink-0 shadow-sm">B</span>
+                                        <span id="hostOptText1" class="text-sm sm:text-base font-black break-words flex-1">Phương án B</span>
+                                    </div>
+                                    <span id="hostOptBadge1" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-anime-title text-xs font-black whitespace-nowrap shadow">✓ ĐÚNG</span>
+                                </div>
+                                <div id="hostOptStatWrap1" class="hidden w-full bg-white/75 rounded-full h-2 overflow-hidden border border-sky-300/60 relative z-10">
+                                    <div id="hostOptBar1" class="bg-sky-600 h-full transition-all duration-700" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- C -->
+                            <div id="hostOptCard2" class="p-4 rounded-2xl opt-style-c flex flex-col justify-between gap-2 btn-opt-tile">
+                                <div class="absolute top-0 right-0 w-14 h-14 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                                <div class="flex items-center justify-between gap-2.5 relative z-10">
+                                    <div class="flex items-center gap-3 flex-1">
+                                        <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-tech text-base font-black flex-shrink-0 shadow-sm">C</span>
+                                        <span id="hostOptText2" class="text-sm sm:text-base font-black break-words flex-1">Phương án C</span>
+                                    </div>
+                                    <span id="hostOptBadge2" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-anime-title text-xs font-black whitespace-nowrap shadow">✓ ĐÚNG</span>
+                                </div>
+                                <div id="hostOptStatWrap2" class="hidden w-full bg-white/75 rounded-full h-2 overflow-hidden border border-amber-300/60 relative z-10">
+                                    <div id="hostOptBar2" class="bg-amber-500 h-full transition-all duration-700" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- D -->
+                            <div id="hostOptCard3" class="p-4 rounded-2xl opt-style-d flex flex-col justify-between gap-2 btn-opt-tile">
+                                <div class="absolute top-0 right-0 w-14 h-14 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                                <div class="flex items-center justify-between gap-2.5 relative z-10">
+                                    <div class="flex items-center gap-3 flex-1">
+                                        <span class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-tech text-base font-black flex-shrink-0 shadow-sm">D</span>
+                                        <span id="hostOptText3" class="text-sm sm:text-base font-black break-words flex-1">Phương án D</span>
+                                    </div>
+                                    <span id="hostOptBadge3" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-anime-title text-xs font-black whitespace-nowrap shadow">✓ ĐÚNG</span>
+                                </div>
+                                <div id="hostOptStatWrap3" class="hidden w-full bg-white/75 rounded-full h-2 overflow-hidden border border-teal-300/60 relative z-10">
+                                    <div id="hostOptBar3" class="bg-teal-600 h-full transition-all duration-700" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Khung Giải Thích Vật Lí & Nút Bảng Xếp Hạng -->
+                    <div id="hostExplanationArea" class="aero-card-prism p-4 sm:p-5 flex flex-col gap-3 hidden">
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-2 border-b border-slate-300/40 pb-2">
+                            <span class="text-xs font-manga font-black uppercase text-sky-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-lightbulb text-amber-500"></i> PHÂN TÍCH VẬT LÍ: BÀI 19 – LỰC CẢN & LỰC NÂNG
+                            </span>
+                            <button onclick="hostShowLeaderboardScreen()" class="btn-cta-shine px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 via-teal-500 to-indigo-600 text-white font-anime-title text-xs sm:text-sm uppercase tracking-wider transition shadow-md font-black flex items-center gap-2">
+                                <span>BẢNG XẾP HẠNG ĐỘ CAO</span>
+                                <i class="fa-solid fa-trophy text-amber-200"></i>
+                            </button>
+                        </div>
+                        <div id="hostExplanationText" class="text-xs sm:text-sm md:text-base text-main sub-surface p-3.5 rounded-xl font-bold leading-relaxed"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. MÀN HÌNH BẢNG XẾP HẠNG VÒNG (HOST LEADERBOARD) -->
+        <section id="hostLeaderboardScreen" class="w-full max-w-5xl mx-auto aero-card-gold p-6 sm:p-8 my-auto hidden flex flex-col gap-5">
+            <div class="flex flex-col sm:flex-row items-center justify-between border-b border-amber-400/35 pb-3.5 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-500 border-2 border-amber-400 flex items-center justify-center text-2xl gentle-float">
+                        🏆
+                    </div>
+                    <div>
+                        <span class="text-xs font-manga uppercase font-bold text-amber-600 tracking-wider block">BẢNG XẾP HẠNG ĐỘ CAO BAY (m)</span>
+                        <h3 class="text-lg sm:text-2xl font-anime-title font-black text-main uppercase" id="hostLeaderboardRoundTitle">
+                            TOP PHI ĐỘI DẪN ĐẦU (CÂU 1)
+                        </h3>
+                    </div>
+                </div>
+
+                <button onclick="hostContinueToNextQuestion()" id="hostLeaderboardNextBtn" class="btn-cta-shine px-7 py-3 rounded-xl bg-gradient-to-r from-sky-500 via-teal-500 to-indigo-600 text-white font-anime-title text-xs sm:text-sm uppercase tracking-wider transition shadow-lg flex items-center gap-2 font-black">
+                    <span id="hostLeaderboardNextBtnText">CÂU HỎI TIẾP THEO</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- Bục vinh danh Top 3 mọc dần lên -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-5 items-end justify-center py-1 max-w-2xl mx-auto w-full">
+                <div class="flex flex-col items-center podium-rise" style="animation-delay: 0.12s;">
+                    <span class="text-2xl mb-1">🥈</span>
+                    <div class="w-full p-2.5 rounded-xl bg-sky-500/12 border-2 border-sky-400 text-center flex flex-col items-center shadow-sm">
+                        <span class="text-xs sm:text-base font-black text-main truncate max-w-full font-anime-title" id="podiumName2">--</span>
+                        <span class="text-xs font-tech text-sky-600 font-black" id="podiumAlt2">0 m</span>
+                    </div>
+                    <div class="w-full h-12 bg-sky-500/20 rounded-b-lg flex items-center justify-center font-tech font-black text-sky-600 text-sm border border-sky-400/50">#2</div>
+                </div>
+
+                <div class="flex flex-col items-center podium-rise">
+                    <span class="text-3xl mb-1 animate-bounce">👑 🥇</span>
+                    <div class="w-full p-3.5 rounded-xl bg-amber-500/15 border-2 border-amber-400 text-center flex flex-col items-center shadow-md">
+                        <span class="text-sm sm:text-lg font-black text-amber-600 truncate max-w-full font-anime-title" id="podiumName1">--</span>
+                        <span class="text-xs sm:text-sm font-tech text-amber-600 font-black" id="podiumAlt1">0 m</span>
+                    </div>
+                    <div class="w-full py-4 bg-gradient-to-t from-amber-500 to-amber-300 rounded-b-lg flex items-center justify-center font-tech font-black text-amber-950 text-lg shadow">#1</div>
+                </div>
+
+                <div class="flex flex-col items-center podium-rise" style="animation-delay: 0.22s;">
+                    <span class="text-2xl mb-1">🥉</span>
+                    <div class="w-full p-2.5 rounded-xl bg-teal-500/12 border-2 border-teal-400 text-center flex flex-col items-center shadow-sm">
+                        <span class="text-xs sm:text-base font-black text-main truncate max-w-full font-anime-title" id="podiumName3">--</span>
+                        <span class="text-xs font-tech text-teal-600 font-black" id="podiumAlt3">0 m</span>
+                    </div>
+                    <div class="w-full h-9 bg-teal-500/20 rounded-b-lg flex items-center justify-center font-tech font-black text-teal-600 text-xs border border-teal-400/50">#3</div>
+                </div>
+            </div>
+
+            <div class="sub-surface rounded-2xl p-3.5 sm:p-4 overflow-hidden text-xs sm:text-sm shadow-sm">
+                <table class="w-full text-left">
+                    <thead style="background: var(--table-head);" class="text-muted uppercase font-anime-title">
+                        <tr>
+                            <th class="p-3 rounded-l-lg">Hạng</th>
+                            <th class="p-3">Phi Đội Kỹ Sư</th>
+                            <th class="p-3">Lớp</th>
+                            <th class="p-3 text-center">Danh Hiệu Khí Động</th>
+                            <th class="p-3 text-center">Đúng</th>
+                            <th class="p-3 text-right rounded-r-lg">Độ Cao</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hostTopTableBody" class="divide-y divide-slate-300/30 font-black text-main"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 4. MÀN HÌNH TỔNG KẾT CHUNG CUỘC (HOST FINAL) -->
+        <section id="hostFinalScreen" class="w-full max-w-5xl mx-auto aero-card-prism p-6 sm:p-8 my-auto hidden flex flex-col gap-5 text-center">
+            <div>
+                <div class="airflow-accent-bar w-48 mx-auto mb-4"></div>
+                <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-sky-500 via-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-xl mb-3 animate-bounce border-2 border-white">
+                    <svg class="w-12 h-12" viewBox="0 0 48 48" fill="none">
+                        <path d="M8 29 C14 19, 28 17, 40 24 C30 27, 18 29, 8 29 Z" fill="#ffffff"/>
+                        <path d="M24 20 L24 8" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+                        <polygon points="24,4 19,11 29,11" fill="#fef08a"/>
+                        <path d="M10 36 Q18 32 26 36 T42 36" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <span class="px-4 py-1 rounded-full bg-sky-500/15 text-sky-600 font-anime-title text-xs font-black uppercase tracking-widest border border-sky-400/50">
+                    HOÀN TẤT CHUYÊN ĐỀ LỰC CẢN & LỰC NÂNG – BÀI 19
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-anime-title font-black text-main uppercase tracking-wider mt-2">
+                    VINH DANH CÁC BẬC THẦY KHÍ ĐỘNG & THỦY TĨNH HỌC!
+                </h2>
+                <p class="text-xs sm:text-base text-muted mt-1.5 font-bold" id="hostFinalChampionAnnounce">
+                    Chúc mừng các phi đội đã làm chủ hoàn toàn kiến thức về Lực cản chất lưu, Lực nâng cánh máy bay và Lực đẩy Archimedes $F_A = \rho g V$!
+                </p>
+            </div>
+
+            <div class="sub-surface rounded-2xl p-4 overflow-hidden text-left shadow-sm">
+                <div class="overflow-x-auto max-h-[280px]">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead style="background: var(--table-head);" class="text-muted uppercase font-anime-title sticky top-0">
+                            <tr>
+                                <th class="p-3 rounded-l-lg">Hạng</th>
+                                <th class="p-3">Tên Phi Đội</th>
+                                <th class="p-3">Lớp</th>
+                                <th class="p-3 text-center">Độ Cao (m)</th>
+                                <th class="p-3 text-center">Số Câu Đúng</th>
+                                <th class="p-3 text-center">Số Lần Thất Tốc</th>
+                                <th class="p-3 text-right rounded-r-lg">Tổng Điểm</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hostFinalStatsTbody" class="divide-y divide-slate-300/30 font-black text-main"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="exportQuizExcel()" class="btn-cta-shine px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-anime-title text-xs sm:text-sm uppercase tracking-wider shadow-lg transition flex items-center gap-2 font-black">
+                    <i class="fa-solid fa-file-excel text-base"></i>
+                    <span>XUẤT BẢNG ĐIỂM EXCEL (.XLSX)</span>
+                </button>
+                <button onclick="window.location.reload()" class="px-7 py-3.5 rounded-xl sub-surface hover:border-sky-400 text-main font-anime-title text-xs sm:text-sm uppercase tracking-wider transition flex items-center gap-2 font-black">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>MỞ PHÒNG MỚI</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. MÀN HÌNH ĐĂNG NHẬP HỌC SINH (PLAYER JOIN) -->
+        <section id="playerJoinScreen" class="w-full max-w-md mx-auto aero-card-teal p-6 sm:p-8 my-auto hidden text-center flex flex-col gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-teal-500/15 border-2 border-teal-400 text-teal-600 flex items-center justify-center mx-auto text-3xl shadow-sm gentle-float">
+                ✈️
+            </div>
+            <div>
+                <h2 class="text-xl sm:text-2xl font-anime-title font-black text-main uppercase">BUỒNG LÁI PHI CÔNG HỌC SINH</h2>
+                <p class="text-xs text-muted mt-1 font-bold">Nhập mã PIN trên máy chiếu để kết nối vào hầm gió & bể thí nghiệm</p>
+            </div>
+
+            <div class="flex flex-col gap-3 text-left">
+                <div>
+                    <label class="block text-xs font-black text-sky-600 uppercase mb-1 font-manga">MÃ PIN PHÒNG</label>
+                    <input type="text" id="playerPinInput" placeholder="8899" maxlength="6"
+                        style="background: var(--input-bg);"
+                        class="w-full px-4 py-2.5 rounded-xl text-sky-600 font-tech font-black text-2xl border-2 border-sky-400/70 focus:border-teal-500 focus:outline-none text-center tracking-widest transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-main uppercase mb-1 font-manga">TÊN PHI ĐỘI / HỌ TÊN HỌC SINH</label>
+                    <input type="text" id="playerNameInput" placeholder="Nhập tên phi đội..." maxlength="25"
+                        style="background: var(--input-bg);"
+                        class="w-full px-4 py-2.5 rounded-xl text-main font-extrabold text-sm border border-slate-300/60 focus:border-sky-500 focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-main uppercase mb-1 font-manga">LỚP (VÍ DỤ: 10A1)</label>
+                    <input type="text" id="playerClassInput" placeholder="10A1" maxlength="10"
+                        style="background: var(--input-bg);"
+                        class="w-full px-4 py-2.5 rounded-xl text-main font-extrabold text-xs border border-slate-300/60 focus:border-sky-500 focus:outline-none uppercase transition">
+                </div>
+            </div>
+
+            <button onclick="playerJoinRoom()" id="btnPlayerJoinSubmit" class="btn-cta-shine w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 via-teal-500 to-indigo-600 text-white font-anime-title text-sm uppercase tracking-wider shadow-lg transition font-black">
+                ĐỒNG BỘ BUỒNG LÁI ✈️
+            </button>
+            <p id="playerConnectStatusMsg" class="text-xs text-sky-600 font-bold hidden font-manga">Đang dò tín hiệu kết nối với đài kiểm soát...</p>
+        </section>
+
+        <!-- 6. SẢNH CHỜ ĐIỆN THOẠI HỌC SINH (PLAYER LOBBY) -->
+        <section id="playerLobbyScreen" class="w-full max-w-md mx-auto aero-card-sky p-6 sm:p-8 my-auto text-center hidden flex flex-col gap-4">
+            <div class="w-18 h-18 p-4 rounded-2xl bg-sky-500/15 border-2 border-sky-400 text-sky-600 flex items-center justify-center mx-auto text-4xl gentle-float">
+                ✈️
+            </div>
+            <div>
+                <span class="text-xs font-manga uppercase text-sky-600 font-extrabold tracking-wider block">BUỒNG LÁI ĐÃ SẴN SÀNG CẤT CÁNH</span>
+                <h2 id="playerMyNameDisplay" class="text-xl font-anime-title font-black text-main mt-1 uppercase">PHI ĐỘI KỸ SƯ</h2>
+                <div class="inline-flex items-center gap-2 mt-2 px-3.5 py-1 rounded-lg bg-teal-500/15 border border-teal-400/50 text-xs text-teal-600 font-tech font-black">
+                    ĐỘ CAO: 0 m
+                </div>
+            </div>
+            <div class="p-3.5 rounded-xl sub-surface text-xs text-muted leading-relaxed font-bold text-left">
+                • <b>Chất lưu (lỏng & khí):</b> Lực cản luôn <b>ngược chiều vận tốc</b>, tăng khi tốc độ tăng; thiết kế thân thuôn giúp giảm lực cản.<br>
+                • <b>Lực nâng & Archimedes:</b> Bay ngang thẳng đều có $F_n = P$; lực đẩy Archimedes $F_A = \rho g V$ (đơn vị $\text{N}$, hướng lên).
+            </div>
+        </section>
+
+        <!-- 7. TAY CẦM TRẢ LỜI 2x2 TRÊN ĐIỆN THOẠI (PLAYER GAMEPAD) -->
+        <section id="playerGamepadScreen" class="w-full max-w-lg mx-auto flex flex-col gap-3 my-auto hidden">
+            <div class="aero-card-prism p-3.5 rounded-2xl flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl gentle-float">✈️</span>
+                    <div>
+                        <div id="playerNavName" class="font-anime-title font-black text-main text-xs sm:text-sm truncate max-w-[130px]">Phi Đội Kỹ Sư</div>
+                        <div class="text-[11px] text-muted font-bold">Độ cao: <span id="playerAltHUD" class="font-tech font-black text-teal-600">0 m</span></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span id="playerRankHUD" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 font-tech font-black text-xs border border-sky-400/50">
+                        #--
+                    </span>
+                    <div class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/60 text-xs font-black text-amber-600">
+                        <i class="fa-solid fa-stopwatch text-amber-500"></i>
+                        <span id="playerTimerText" class="font-tech">30s</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="aero-card-teal p-3.5 rounded-2xl text-left flex flex-col gap-1">
+                <div class="flex justify-between items-center">
+                    <span id="playerQCounter" class="text-xs font-manga font-black uppercase text-teal-600">CÂU 1 / 10</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-600 font-black font-tech">AERO-HYDRO LAB</span>
+                </div>
+                <h3 id="playerQuestionTitle" class="text-xs sm:text-sm font-black text-main leading-snug font-anime-title">
+                    Đang tải câu hỏi...
+                </h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="playerMcqContainer">
+                <button onclick="playerSubmitAnswer(0)" id="playerBtn0" class="opt-style-a w-full p-3.5 rounded-2xl flex items-center text-left gap-3 font-black text-xs sm:text-sm btn-opt-tile">
+                    <div class="absolute top-0 right-0 w-10 h-10 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                    <span class="w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center font-tech text-sm font-black flex-shrink-0 shadow-sm relative z-10">A</span>
+                    <span id="playerOptText0" class="flex-1 break-words leading-tight relative z-10">Phương án A</span>
+                </button>
+
+                <button onclick="playerSubmitAnswer(1)" id="playerBtn1" class="opt-style-b w-full p-3.5 rounded-2xl flex items-center text-left gap-3 font-black text-xs sm:text-sm btn-opt-tile">
+                    <div class="absolute top-0 right-0 w-10 h-10 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                    <span class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-tech text-sm font-black flex-shrink-0 shadow-sm relative z-10">B</span>
+                    <span id="playerOptText1" class="flex-1 break-words leading-tight relative z-10">Phương án B</span>
+                </button>
+
+                <button onclick="playerSubmitAnswer(2)" id="playerBtn2" class="opt-style-c w-full p-3.5 rounded-2xl flex items-center text-left gap-3 font-black text-xs sm:text-sm btn-opt-tile">
+                    <div class="absolute top-0 right-0 w-10 h-10 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-tech text-sm font-black flex-shrink-0 shadow-sm relative z-10">C</span>
+                    <span id="playerOptText2" class="flex-1 break-words leading-tight relative z-10">Phương án C</span>
+                </button>
+
+                <button onclick="playerSubmitAnswer(3)" id="playerBtn3" class="opt-style-d w-full p-3.5 rounded-2xl flex items-center text-left gap-3 font-black text-xs sm:text-sm btn-opt-tile">
+                    <div class="absolute top-0 right-0 w-10 h-10 aero-corner-pattern opacity-15 pointer-events-none"></div>
+                    <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-tech text-sm font-black flex-shrink-0 shadow-sm relative z-10">D</span>
+                    <span id="playerOptText3" class="flex-1 break-words leading-tight relative z-10">Phương án D</span>
+                </button>
+            </div>
+
+            <div id="playerSubmittedOverlay" class="aero-card-prism p-5 rounded-2xl text-center hidden flex flex-col gap-2">
+                <div class="text-3xl text-sky-500 font-black animate-bounce">✈️</div>
+                <h4 class="font-anime-title font-black text-sm sm:text-base text-main uppercase">ĐÃ KHÓA TÍN HIỆU BAY</h4>
+                <p id="playerSubmittedLabel" class="text-xs font-extrabold text-sky-600">Đang đồng bộ với màn hình máy chiếu...</p>
+            </div>
+        </section>
+
+        <!-- 8. MÀN HÌNH PHẢN HỒI KẾT QUẢ TỪNG CÂU CHO HỌC SINH -->
+        <section id="playerFeedbackScreen" class="w-full max-w-md mx-auto aero-card-prism p-6 rounded-3xl text-center my-auto hidden flex flex-col items-center gap-3">
+            <div id="playerFeedbackIcon" class="text-5xl mb-1 gentle-float">✈️</div>
+            <h2 id="playerFeedbackTitle" class="text-lg sm:text-xl font-anime-title font-black text-emerald-600 uppercase">
+                LỰC NÂNG CHUẨN XÁC!
+            </h2>
+            <div id="playerFeedbackGain" class="text-sm sm:text-base font-tech font-black text-amber-600">
+                +100 m • +100 Điểm
+            </div>
+
+            <div class="w-full py-3 px-4 rounded-xl sub-surface flex items-center justify-between my-1">
+                <div class="text-left">
+                    <span class="text-[10px] text-muted font-bold block uppercase font-manga">DANH HIỆU KHÍ ĐỘNG</span>
+                    <span class="text-xs sm:text-sm font-anime-title font-black text-sky-600" id="playerRankStatusText">Kỹ sư Khí động học</span>
+                </div>
+                <div class="text-right">
+                    <span id="playerMyRankNum" class="text-xl font-tech font-black text-teal-600">#--</span>
+                    <span id="playerTotalPlayersBadge" class="text-[11px] text-muted font-bold block">/ -- đội</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 9. BẢNG XẾP HẠNG TRÊN ĐIỆN THOẠI HỌC SINH -->
+        <section id="playerLeaderboardScreen" class="w-full max-w-md mx-auto aero-card-teal p-5 rounded-3xl my-auto hidden flex flex-col gap-3">
+            <div class="text-center border-b border-slate-300/40 pb-2.5">
+                <span class="text-xs font-manga text-sky-600 font-extrabold uppercase">BẢNG XẾP HẠNG LỰC CẢN & LỰC NÂNG</span>
+                <h3 class="text-base sm:text-lg font-anime-title text-main font-black uppercase">THỨ HẠNG HIỆN TẠI</h3>
+            </div>
+
+            <div class="flex flex-col gap-2 max-h-[260px] overflow-y-auto" id="playerTopListContainer"></div>
+
+            <div class="p-3 rounded-xl bg-sky-500/12 border border-sky-400/50 flex items-center justify-between text-xs">
+                <span class="font-extrabold text-main font-manga">Vị trí của bạn:</span>
+                <span class="font-tech font-black text-sky-600 text-sm" id="playerMobileMyRankSummary">#-- (0 m)</span>
+            </div>
+        </section>
+
+        <!-- CỬA SỔ PHÓNG TO MÃ QR -->
+        <div id="qrModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+            <div class="bg-white max-w-sm w-full p-6 rounded-3xl text-center border-2 border-sky-400 relative shadow-2xl flex flex-col items-center gap-3">
+                <button onclick="closeQrModal()" class="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-700 p-2 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <h3 class="text-lg font-anime-title text-slate-900 font-black uppercase">QUÉT MÃ QR VÀO PHÒNG</h3>
+                <div class="p-3.5 bg-slate-50 rounded-2xl border-4 border-teal-400 shadow-inner flex items-center justify-center">
+                    <div id="modalQrCodeBox" class="w-[210px] h-[210px] flex items-center justify-center overflow-hidden"></div>
+                </div>
+                <div class="flex items-center gap-2 text-base font-manga">
+                    <span class="text-slate-700 font-black">MÃ PIN:</span>
+                    <span id="modalPinText" class="text-2xl font-tech font-black text-sky-700 px-3.5 py-1 bg-sky-50 rounded-lg border border-sky-300">----</span>
+                </div>
+                <button onclick="closeQrModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-black text-slate-700 transition font-manga">
+                    ĐÓNG CỬA SỔ
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        /* =========================================================================
+           BỘ 10 CÂU HỎI TRẮC NGHIỆM – BÀI 19: LỰC CẢN VÀ LỰC NÂNG (VẬT LÍ 10 KNTT)
+           ========================================================================= */
+        const QUESTIONS_DATA = [
+            {
+                id: 1,
+                category: "Câu 1. Nhận biết - Khái niệm chất lưu",
+                title: "Chất lưu gồm những môi trường nào?",
+                options: [
+                    "Chất rắn và chất lỏng.",
+                    "Chất lỏng và chất khí.",
+                    "Chỉ chất khí.",
+                    "Chỉ chất lỏng."
+                ],
+                correct: 1,
+                simMode: "archimedes_buoyancy",
+                volLabel: "Chất lỏng & khí", forceLabel: "F⃗_A",
+                formulaTag: "Chất lưu = Chất lỏng + Chất khí",
+                processLabel: "MÔI TRƯỜNG CHẤT LƯU",
+                explanation: "<b>Chất lưu</b> là tên gọi chung dùng để chỉ các môi trường có khả năng chảy được, bao gồm <b>chất lỏng và chất khí</b>."
+            },
+            {
+                id: 2,
+                category: "Câu 2. Nhận biết - Chiều của lực cản không khí",
+                title: "Trong không khí đứng yên, lực cản tác dụng lên xe đang chạy có chiều nào?",
+                options: [
+                    "Cùng chiều vận tốc.",
+                    "Thẳng đứng lên.",
+                    "Ngược chiều vận tốc.",
+                    "Thẳng đứng xuống."
+                ],
+                correct: 2,
+                simMode: "wind_tunnel_car",
+                streamlined: true, speedBoost: false,
+                formulaTag: "F⃗_cản luôn NGƯỢC CHIỀU vận tốc v⃗",
+                processLabel: "CHIỀU LỰC CẢN",
+                explanation: "Trong không khí đứng yên, lực cản tác dụng lên vật chuyển động luôn có chiều <b>ngược chiều với vận tốc</b> chuyển động của vật (cản trở chuyển động)."
+            },
+            {
+                id: 3,
+                category: "Câu 3. Thông hiểu - Sự phụ thuộc lực cản vào tốc độ",
+                title: "Khi các điều kiện khác không đổi, tốc độ của vật tăng thì lực cản thường:",
+                options: [
+                    "tăng.",
+                    "giảm.",
+                    "bằng không.",
+                    "không đổi."
+                ],
+                correct: 0,
+                simMode: "wind_tunnel_car",
+                streamlined: true, speedBoost: true,
+                formulaTag: "Tốc độ v tăng ⇒ Lực cản F_c tăng",
+                processLabel: "TỐC ĐỘ & LỰC CẢN",
+                explanation: "Khi chuyển động trong chất lưu, nếu các yếu tố khác (hình dạng, mật độ chất lưu) giữ nguyên thì khi <b>tốc độ của vật tăng</b>, số va chạm với các phân tử chất lưu tăng mạnh nên <b>lực cản tăng</b>."
+            },
+            {
+                id: 4,
+                category: "Câu 4. Thông hiểu - Ý nghĩa thiết kế khí động học",
+                title: "Thiết kế thân xe thuôn giúp chủ yếu:",
+                options: [
+                    "tăng trọng lượng.",
+                    "tăng lực cản.",
+                    "tăng khối lượng.",
+                    "giảm lực cản không khí."
+                ],
+                correct: 3,
+                simMode: "wind_tunnel_car",
+                streamlined: true, speedBoost: false,
+                formulaTag: "Hình dạng thuôn (khí động học) ⇒ Giảm lực cản F_c",
+                processLabel: "THÂN XE THUÔN",
+                explanation: "Lực cản phụ thuộc mạnh vào hình dạng vật. Thiết kế thân xe, máy bay, tàu cao tốc có <b>dạng thuôn khí động học</b> giúp dòng không khí trượt êm qua vỏ, hạn chế xoáy khí và <b>giảm lực cản không khí</b>."
+            },
+            {
+                id: 5,
+                category: "Câu 5. Thông hiểu - Điều kiện đạt vận tốc giới hạn",
+                title: "Vật rơi thẳng đứng đạt vận tốc giới hạn khi:",
+                options: [
+                    "gia tốc tăng.",
+                    "hợp lực bằng không.",
+                    "trọng lực biến mất.",
+                    "vận tốc bằng không."
+                ],
+                correct: 1,
+                simMode: "parachute_drop",
+                isTerminal: true,
+                formulaTag: "Vận tốc giới hạn: F_c = P ⇒ ∑F = 0 (a = 0)",
+                processLabel: "VẬN TỐC GIỚI HẠN",
+                explanation: "Khi rơi thẳng đứng trong không khí, tốc độ tăng làm lực cản tăng dần cho đến khi $F_c = P$. Lúc đó <b>hợp lực tác dụng lên vật bằng không</b> ($\\sum\\vec{F} = \\vec{0}, a = 0$) và vật rơi thẳng đều với <b>vận tốc giới hạn</b>."
+            },
+            {
+                id: 6,
+                category: "Câu 6. Thông hiểu - Cân bằng lực của máy bay bay ngang thẳng đều",
+                title: "Máy bay bay ngang thẳng đều, lực nâng thẳng đứng có độ lớn bằng:",
+                options: [
+                    "lực cản.",
+                    "lực đẩy động cơ.",
+                    "trọng lượng.",
+                    "khối lượng."
+                ],
+                correct: 2,
+                simMode: "airplane_flight",
+                formulaTag: "Bay ngang thẳng đều: F_nâng = P và F_đẩy = F_cản",
+                processLabel: "MÁY BAY BAY NGANG",
+                explanation: "Khi máy bay bay ngang thẳng đều, hợp lực theo cả hai phương đều bằng $0$. Chiếu theo phương thẳng đứng: lực nâng $\\vec{F}_n$ cân bằng với trọng lực $\\vec{P}$ nên <b>độ lớn lực nâng bằng trọng lượng</b> ($F_n = P = mg$)."
+            },
+            {
+                id: 7,
+                category: "Câu 7. Nhận biết - Đơn vị của lực đẩy Archimedes",
+                title: "Đơn vị của lực đẩy Archimedes là:",
+                options: [
+                    "$\\text{N}$.",
+                    "$\\text{kg}$.",
+                    "$\\text{m}^3$.",
+                    "$\\text{kg/m}^3$."
+                ],
+                correct: 0,
+                simMode: "archimedes_buoyancy",
+                volLabel: "V chìm", forceLabel: "F_A (N)",
+                formulaTag: "Đơn vị lực đẩy Archimedes F_A là Newton (N)",
+                processLabel: "ĐƠN VỊ NEWTON (N)",
+                explanation: "Lực đẩy Archimedes là một loại lực nên có đơn vị trong hệ SI là <b>Newton ($\\text{N}$)</b>. ($\\text{kg}$: khối lượng; $\\text{m}^3$: thể tích; $\\text{kg/m}^3$: khối lượng riêng)."
+            },
+            {
+                id: 8,
+                category: "Câu 8. Vận dụng - Tính lực đẩy Archimedes F_A = ρgV",
+                title: "Vật chiếm chỗ $0,003\\text{ m}^3$ nước có khối lượng riêng $1000\\text{ kg/m}^3$. Lực đẩy Archimedes bằng (lấy $g = 10\\text{ m/s}^2$):",
+                options: [
+                    "$3\\text{ N}$.",
+                    "$300\\text{ N}$.",
+                    "$0,3\\text{ N}$.",
+                    "$30\\text{ N}$."
+                ],
+                correct: 3,
+                simMode: "archimedes_buoyancy",
+                volLabel: "V = 0,003 m³", forceLabel: "F_A = 30 N",
+                formulaTag: "F_A = ρ·g·V = 1000 × 10 × 0,003 = 30 N",
+                processLabel: "TÍNH F_A = 30 N",
+                explanation: "Áp dụng công thức tính độ lớn lực đẩy Archimedes:<br>$$F_A = \\rho \\cdot g \\cdot V = 1000 \\times 10 \\times 0,003 = 30\\text{ N}$$"
+            },
+            {
+                id: 9,
+                category: "Câu 9. Thông hiểu - Trạng thái cân bằng của khí cầu lơ lửng",
+                title: "Khí cầu lơ lửng, chỉ chịu trọng lực và lực đẩy Archimedes. Hai lực này:",
+                options: [
+                    "cùng chiều.",
+                    "cân bằng.",
+                    "là cặp lực và phản lực.",
+                    "đều bằng không."
+                ],
+                correct: 1,
+                simMode: "hot_air_balloon",
+                formulaTag: "Khí cầu lơ lửng ⇒ F⃗_A + P⃗ = 0⃗ (Hai lực cân bằng)",
+                processLabel: "KHÍ CẦU LƠ LỬNG",
+                explanation: "Khi khí cầu đứng yên lơ lửng trong không khí, trọng lực $\\vec{P}$ (hướng xuống) và lực đẩy Archimedes $\\vec{F}_A$ (hướng lên) cùng tác dụng lên khí cầu, cùng giá, ngược chiều và cùng độ lớn nên chúng là <b>hai lực cân bằng</b>."
+            },
+            {
+                id: 10,
+                category: "Câu 10. Thông hiểu - Tác dụng của tán dù khi nhảy dù",
+                title: "Dù mở rộng giúp người nhảy dù giảm tốc vì:",
+                options: [
+                    "trọng lực tăng.",
+                    "khối lượng giảm.",
+                    "lực cản không khí tăng ở cùng tốc độ.",
+                    "không khí không còn tác dụng lực."
+                ],
+                correct: 2,
+                simMode: "parachute_drop",
+                isTerminal: false,
+                formulaTag: "Mở rộng tán dù ⇒ Tăng tiết diện cản ⇒ F_c tăng mạnh!",
+                processLabel: "MỞ DÙ GIẢM TỐC",
+                explanation: "Khi mở rộng tán dù, diện tích cản không khí tăng lên rất lớn nên <b>lực cản không khí tăng mạnh ở cùng một tốc độ</b> ($F_c > P$), tạo ra hợp lực hướng lên làm người nhảy dù giảm tốc độ để tiếp đất an toàn."
+            }
+        ];
+
+        /* =========================================================================
+           CHẾ ĐỘ SÁNG BẦU TRỜI / TỐI DỊU BUỒNG LÁI & TOÀN MÀN HÌNH
+           ========================================================================= */
+        let isCockpitDark = false;
+
+        function toggleTheme() {
+            isCockpitDark = !isCockpitDark;
+            document.body.classList.toggle('theme-cockpit', isCockpitDark);
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            if (icon && label) {
+                if (isCockpitDark) {
+                    icon.className = "fa-solid fa-sun text-amber-400 text-sm";
+                    label.innerText = "SÁNG RÕ";
+                } else {
+                    icon.className = "fa-solid fa-moon text-indigo-500 text-sm";
+                    label.innerText = "TỐI DỊU";
+                }
+            }
+            Sound.tap();
+        }
+
+        function toggleFullscreen() {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+            } catch(e) {}
+            Sound.tap();
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const fsIcon = document.getElementById('fsIcon');
+            if (fsIcon) {
+                fsIcon.className = document.fullscreenElement ? "fa-solid fa-compress text-sm" : "fa-solid fa-expand text-sm";
+            }
+        });
+
+        /* =========================================================================
+           HỆ THỐNG ÂM THANH TỔNG HỢP WEB AUDIO SYNTHESIZER (ZERO ASSET)
+           ========================================================================= */
+        let audioCtx = null;
+        let sfxEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioClass) audioCtx = new AudioClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        const Sound = {
+            playTone(freq, type, duration, gainVal = 0.08, delay = 0) {
+                if (!sfxEnabled) return;
+                try {
+                    const ctx = initAudio();
+                    if (!ctx) return;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + delay);
+                    osc.stop(ctx.currentTime + delay + duration);
+                } catch(e) {}
+            },
+            tap() { this.playTone(880, 'sine', 0.04, 0.06); },
+            correct() {
+                [392.0, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
+                    this.playTone(f, 'triangle', 0.2, 0.1, i * 0.055);
+                });
+            },
+            warningAlarm() {
+                this.playTone(440, 'sawtooth', 0.14, 0.12, 0);
+                this.playTone(370, 'sawtooth', 0.14, 0.12, 0.14);
+                this.playTone(440, 'sawtooth', 0.18, 0.12, 0.28);
+            },
+            stallBlast() {
+                this.playTone(130, 'sawtooth', 0.35, 0.32);
+                this.playTone(65, 'sine', 0.42, 0.4, 0.05);
+            },
+            timerTick() { this.playTone(1180, 'sine', 0.03, 0.03); }
+        };
+
+        function toggleAudio() {
+            sfxEnabled = !sfxEnabled;
+            const icon = document.getElementById('sfxIcon');
+            if (icon) {
+                icon.className = sfxEnabled ? "fa-solid fa-volume-high text-sky-500 text-base" : "fa-solid fa-volume-xmark text-slate-400 text-base";
+            }
+        }
+
+        function showToast(msg, isPositive = true) {
+            const toast = document.getElementById('toastBox');
+            if (!toast) return;
+            toast.innerText = msg;
+            toast.className = `fixed top-20 left-1/2 -translate-x-1/2 z-50 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black shadow-xl transition-all duration-300 opacity-100 ${
+                isPositive ? 'bg-white text-sky-700 border-2 border-sky-400' : 'bg-rose-50 text-rose-700 border-2 border-rose-400'
+            }`;
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2400);
+        }
+
+        function refreshMathRender() {
+            if (typeof renderMathInElement === 'function') {
+                try {
+                    renderMathInElement(document.body, {
+                        delimiters: [
+                            { left: "$$", right: "$$", display: true },
+                            { left: "$", right: "$", display: false }
+                        ],
+                        throwOnError: false
+                    });
+                } catch(e) {}
+            } else {
+                setTimeout(refreshMathRender, 200);
+            }
+        }
+
+        function hideAllScreens() {
+            document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+            if (simAnimFrame) {
+                cancelAnimationFrame(simAnimFrame);
+                simAnimFrame = null;
+            }
+        }
+
+        function renderHeaderStepDots(activeIdx) {
+            const strip = document.getElementById('headerProgressStrip');
+            const box = document.getElementById('headerStepDots');
+            if (!strip || !box) return;
+            strip.classList.remove('hidden');
+            box.innerHTML = '';
+            for (let i = 0; i < QUESTIONS_DATA.length; i++) {
+                const dot = document.createElement('div');
+                if (i < activeIdx) {
+                    dot.className = "w-5 h-2 rounded-full bg-teal-500 transition-all duration-300";
+                } else if (i === activeIdx) {
+                    dot.className = "w-7 h-3.5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[8px] font-tech font-black shadow-sm animate-pulse";
+                    dot.innerText = `${i + 1}`;
+                } else {
+                    dot.className = "w-4 h-2 rounded-full bg-slate-300";
+                }
+                box.appendChild(dot);
+            }
+        }
+
+        /* =========================================================================
+           HỆ THỐNG TRUYỀN THÔNG HAI TẦNG: NETBUS (OFFLINE 2 TAB) + MQTT (INTERNET)
+           ========================================================================= */
+        const MQTT_BROKERS = [
+            "wss://broker.emqx.io:8084/mqtt",
+            "wss://broker.hivemq.com:8884/mqtt",
+            "wss://test.mosquitto.org:8081/mqtt"
+        ];
+        let mqttClient = null;
+        let roomPin = "";
+        let isHost = false;
+
+        function createMqttClient(clientId, onConnect, onMessage) {
+            let currentIdx = 0;
+            let client = null;
+            let isConnected = false;
+            let timeoutTimer = null;
+
+            function connect() {
+                if (client) {
+                    try { client.end(true); } catch(e) {}
+                }
+                const url = MQTT_BROKERS[currentIdx];
+
+                try {
+                    client = mqtt.connect(url, {
+                        clientId: clientId,
+                        clean: true,
+                        reconnectPeriod: 2500,
+                        connectTimeout: 5000,
+                        keepalive: 30
+                    });
+
+                    if (timeoutTimer) clearTimeout(timeoutTimer);
+                    timeoutTimer = setTimeout(() => {
+                        if (!isConnected && currentIdx < MQTT_BROKERS.length - 1) {
+                            currentIdx++;
+                            connect();
+                        }
+                    }, 5500);
+
+                    client.on('connect', () => {
+                        isConnected = true;
+                        if (timeoutTimer) clearTimeout(timeoutTimer);
+                        if (onConnect) onConnect(client);
+                    });
+
+                    client.on('message', (t, m) => {
+                        if (onMessage) onMessage(t, m);
+                    });
+
+                    client.on('error', () => {
+                        if (!isConnected && currentIdx < MQTT_BROKERS.length - 1) {
+                            if (timeoutTimer) clearTimeout(timeoutTimer);
+                            currentIdx++;
+                            setTimeout(connect, 400);
+                        }
+                    });
+                } catch(e) {
+                    if (currentIdx < MQTT_BROKERS.length - 1) {
+                        currentIdx++;
+                        setTimeout(connect, 400);
+                    }
+                }
+            }
+
+            connect();
+            return () => client;
+        }
+
+        const NetBus = {
+            bc: null,
+            storageListener: null,
+            init(pin, onMessage) {
+                const chName = `aero_hydro_bus_${pin}`;
+                if (typeof BroadcastChannel !== 'undefined') {
+                    try {
+                        if (this.bc) {
+                            try { this.bc.close(); } catch(e) {}
+                        }
+                        this.bc = new BroadcastChannel(chName);
+                        this.bc.onmessage = (e) => {
+                            if (e.data && onMessage) onMessage(e.data);
+                        };
+                    } catch(e) {}
+                }
+
+                if (this.storageListener) {
+                    window.removeEventListener('storage', this.storageListener);
+                }
+                this.storageListener = (e) => {
+                    try {
+                        if (e.key === chName && e.newValue) {
+                            const parsed = JSON.parse(e.newValue);
+                            if (parsed && parsed.payload && onMessage) {
+                                onMessage(parsed.payload);
+                            }
+                        }
+                    } catch(err) {}
+                };
+                window.addEventListener('storage', this.storageListener);
+            },
+            publish(pin, payload) {
+                const chName = `aero_hydro_bus_${pin}`;
+                if (this.bc) {
+                    try { this.bc.postMessage(payload); } catch(e) {}
+                }
+                try {
+                    localStorage.setItem(chName, JSON.stringify({
+                        payload: payload,
+                        _t: Date.now() + Math.random()
+                    }));
+                } catch(e) {}
+            }
+        };
+
+        /* =========================================================================
+           TRẠNG THÁI GAME & QUẢN LÝ PHI ĐỘI
+           ========================================================================= */
+        let hostState = {
+            players: {},
+            currentQIndex: 0,
+            timer: 30,
+            timerInterval: null,
+            isRoundEnded: false,
+            isGameStarted: false,
+            isFinished: false,
+            botTimers: []
+        };
+
+        let storedPlayerId = sessionStorage.getItem('aerohydro_player_id');
+        if (!storedPlayerId) {
+            storedPlayerId = "ah_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 8);
+            sessionStorage.setItem('aerohydro_player_id', storedPlayerId);
+        }
+
+        let playerState = {
+            playerId: storedPlayerId,
+            myName: "",
+            myClass: "",
+            altitude: 0, // Độ cao tích lũy (m)
+            score: 0,
+            consecutiveWrong: 0,
+            hazardState: 'normal',
+            selectedChoice: null,
+            timerInterval: null,
+            joinInterval: null
+        };
+
+        /* =========================================================================
+           MÔ PHỎNG LỰC CẢN & LỰC NÂNG 5 CHẾ ĐỘ TRÊN CANVAS 2D
+           1. wind_tunnel_car  • 2. parachute_drop • 3. airplane_flight
+           4. archimedes_buoyancy • 5. hot_air_balloon
+           ========================================================================= */
+        let simAnimFrame = null;
+        let simSparks = [];
+        let waterBubbles = [];
+        let simPhase = 0;
+
+        function initWaterBubbles() {
+            waterBubbles = [];
+            for (let i = 0; i < 14; i++) {
+                waterBubbles.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    r: 2 + Math.random() * 3.5,
+                    spd: 0.004 + Math.random() * 0.006
+                });
+            }
+        }
+        initWaterBubbles();
+
+        function triggerBurstSparks(cx, cy, colorList) {
+            simSparks = [];
+            for (let i = 0; i < 45; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 6;
+                simSparks.push({
+                    x: cx, y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    size: 2.5 + Math.random() * 4,
+                    color: colorList[Math.floor(Math.random() * colorList.length)]
+                });
+            }
+        }
+
+        // Vẽ hình chữ nhật bo góc an toàn trên mọi trình duyệt
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawArrow(ctx, x1, y1, x2, y2, color, lineWidth = 3.2, headSize = 8.5) {
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headSize * Math.cos(angle - Math.PI / 6), y2 - headSize * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x2 - headSize * Math.cos(angle + Math.PI / 6), y2 - headSize * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function runAeroHydroCanvas(activeHazard = 'normal') {
+            const canvas = document.getElementById('aeroHydroCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) {
+                requestAnimationFrame(() => runAeroHydroCanvas(activeHazard));
+                return;
+            }
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const w = rect.width;
+            const h = rect.height;
+
+            if (simAnimFrame) cancelAnimationFrame(simAnimFrame);
+
+            const currentQ = QUESTIONS_DATA[hostState.currentQIndex] || QUESTIONS_DATA[0];
+            const mode = currentQ.simMode || 'wind_tunnel_car';
+
+            const formulaTag = document.getElementById('simLiveFormulaTag');
+            const modeText = document.getElementById('hostSimModeText');
+            if (formulaTag) formulaTag.innerText = currentQ.formulaTag || "F_A = ρ·g·V";
+            if (modeText) modeText.innerText = currentQ.processLabel || "CHẤT LƯU";
+
+            function render() {
+                simPhase += 0.04;
+                ctx.clearRect(0, 0, w, h);
+
+                const dark = isCockpitDark;
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+                if (dark) {
+                    bgGrad.addColorStop(0, '#0a182e');
+                    bgGrad.addColorStop(1, '#122947');
+                } else {
+                    bgGrad.addColorStop(0, '#f0f9ff');
+                    bgGrad.addColorStop(1, '#ffffff');
+                }
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Lưới tọa độ hầm gió nhẹ
+                ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.09)' : 'rgba(2, 132, 199, 0.08)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < w; x += 26) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                }
+                for (let y = 0; y < h; y += 26) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                }
+
+                const cx = w * 0.5;
+                const cy = h * 0.52;
+                const ink = dark ? '#f8fafc' : '#0f172a';
+                const subInk = dark ? '#cbd5e1' : '#334155';
+                const jitter = activeHazard.startsWith('warning') ? (Math.random() - 0.5) * 5 : 0;
+
+                if (mode === 'wind_tunnel_car') {
+                    // MÔ HÌNH 1 (CÂU 2, 3, 4): HẦM GIÓ KHÍ ĐỘNG HỌC VỚI XE THÂN THUÔN
+                    const roadY = h - 46;
+                    const speedOsc = currentQ.speedBoost ? (0.65 + (Math.sin(simPhase * 1.1) + 1) * 0.65) : 1.0;
+
+                    // Đường chạy cuộn ngược
+                    ctx.strokeStyle = dark ? '#64748b' : '#475569';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(16, roadY); ctx.lineTo(w - 16, roadY); ctx.stroke();
+
+                    // Các đường dòng không khí chảy từ phải sang trái (tương đối so với xe chạy phải)
+                    const flowLines = [-52, -32, -14];
+                    flowLines.forEach((dy, idx) => {
+                        ctx.save();
+                        ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.55)' : 'rgba(2, 132, 199, 0.48)';
+                        ctx.lineWidth = idx === 1 ? 2.2 : 1.6;
+                        ctx.setLineDash([12, 8]);
+                        ctx.lineDashOffset = simPhase * 24 * speedOsc;
+                        ctx.beginPath();
+                        ctx.moveTo(w - 14, roadY + dy);
+                        ctx.quadraticCurveTo(cx + 12, roadY + dy - (26 - idx * 4), 14, roadY + dy - 4);
+                        ctx.stroke();
+                        ctx.restore();
+                    });
+
+                    // Vẽ thân xe thuôn khí động học (Streamlined Car)
+                    const carX = cx - 54 + jitter;
+                    const carY = roadY - 34;
+
+                    ctx.save();
+                    const bodyGrad = ctx.createLinearGradient(carX, carY, carX + 114, carY + 32);
+                    bodyGrad.addColorStop(0, '#0284c7');
+                    bodyGrad.addColorStop(1, '#0ea5e9');
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(carX, roadY - 8);
+                    ctx.quadraticCurveTo(carX + 16, carY - 10, carX + 64, carY - 4);
+                    ctx.quadraticCurveTo(carX + 102, carY + 4, carX + 112, roadY - 8);
+                    ctx.lineTo(carX, roadY - 8);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = dark ? '#e0f2fe' : '#0c4a6e';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    // Kính lái
+                    ctx.fillStyle = '#bae6fd';
+                    ctx.beginPath();
+                    ctx.moveTo(carX + 44, carY + 2);
+                    ctx.quadraticCurveTo(carX + 70, carY + 3, carX + 86, carY + 13);
+                    ctx.lineTo(carX + 44, carY + 13);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Hai bánh xe quay
+                    [carX + 26, carX + 86].forEach(wx => {
+                        ctx.fillStyle = '#0f172a';
+                        ctx.beginPath(); ctx.arc(wx, roadY - 9, 10, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+                        const spokeAng = simPhase * 4 * speedOsc;
+                        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.moveTo(wx - 5 * Math.cos(spokeAng), (roadY - 9) - 5 * Math.sin(spokeAng));
+                        ctx.lineTo(wx + 5 * Math.cos(spokeAng), (roadY - 9) + 5 * Math.sin(spokeAng));
+                        ctx.stroke();
+                    });
+                    ctx.restore();
+
+                    // Mũi tên vận tốc v sang phải & lực cản F_c ngược chiều sang trái
+                    const vLen = 34 + speedOsc * 26;
+                    drawArrow(ctx, carX + 114, roadY - 18, carX + 114 + vLen, roadY - 18, '#10b981', 3.4, 9);
+                    ctx.fillStyle = '#059669';
+                    ctx.font = 'bold 11.5px Orbitron';
+                    ctx.fillText('v⃗', carX + 114 + vLen - 4, roadY - 28);
+
+                    const dragLen = 30 + speedOsc * 30;
+                    drawArrow(ctx, carX - 4, roadY - 20, carX - 4 - dragLen, roadY - 20, '#f97316', 3.5, 9);
+                    ctx.fillStyle = '#ea580c';
+                    ctx.fillText('F⃗ cản', Math.max(8, carX - 4 - dragLen - 6), roadY - 31);
+
+                    // Đồng hồ đo v & F_c ở góc trên trái
+                    const barW = 128;
+                    const ratio = Math.min(1, speedOsc / 1.95);
+                    ctx.fillStyle = dark ? '#1e293b' : '#e2e8f0';
+                    ctx.fillRect(14, 14, barW, 11);
+                    ctx.fillStyle = ratio > 0.7 ? '#f97316' : '#0ea5e9';
+                    ctx.fillRect(14, 14, barW * ratio, 11);
+                    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.strokeRect(14, 14, barW, 11);
+
+                    ctx.fillStyle = ink;
+                    ctx.font = 'bold 10px Orbitron';
+                    ctx.fillText(currentQ.speedBoost ? `v ↑ ⇒ F_cản ↑ (${Math.round(ratio * 100)}%)` : 'THÂN THUÔN: Giảm xoáy cản', 14, 38);
+
+                    ctx.fillStyle = subInk;
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.fillText('Trong không khí đứng yên: Lực cản F⃗_c ngược chiều vận tốc v⃗', 12, h - 10);
+
+                } else if (mode === 'parachute_drop') {
+                    // MÔ HÌNH 2 (CÂU 5, 10 & BÀI 1 TỰ LUẬN): NGƯỜI NHẢY DÙ MỞ RỘNG TÁN DÙ
+                    // Luồng không khí thổi ngược lên khi rơi xuống
+                    for (let gx = 42; gx <= w - 42; gx += 54) {
+                        ctx.save();
+                        ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(2, 132, 199, 0.28)';
+                        ctx.lineWidth = 1.6;
+                        ctx.setLineDash([8, 6]);
+                        ctx.lineDashOffset = simPhase * 22;
+                        ctx.beginPath(); ctx.moveTo(gx, h - 22); ctx.lineTo(gx, 18); ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    const sway = Math.sin(simPhase * 1.4) * 8;
+                    const py = cy + 28 + Math.sin(simPhase * 1.8) * 5;
+                    const px = cx + sway + jitter;
+
+                    // Tán dù mở rộng hình vòm
+                    const canopyR = currentQ.isTerminal ? 58 : (42 + Math.abs(Math.sin(simPhase * 0.9)) * 22);
+                    const canopyY = py - 58;
+
+                    const canGrad = ctx.createLinearGradient(px - canopyR, canopyY - 26, px + canopyR, canopyY);
+                    canGrad.addColorStop(0, '#0284c7');
+                    canGrad.addColorStop(0.5, '#0ea5e9');
+                    canGrad.addColorStop(1, '#14b8a6');
+                    ctx.fillStyle = canGrad;
+                    ctx.beginPath();
+                    ctx.arc(px, canopyY, canopyR, Math.PI, 0, false);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = dark ? '#e0f2fe' : '#0c4a6e';
+                    ctx.lineWidth = 2.2;
+                    ctx.stroke();
+
+                    // Dây dù nối tới người nhảy dù
+                    ctx.strokeStyle = dark ? '#cbd5e1' : '#475569';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(px - canopyR + 4, canopyY); ctx.lineTo(px, py - 6);
+                    ctx.moveTo(px - canopyR * 0.35, canopyY); ctx.lineTo(px, py - 6);
+                    ctx.moveTo(px + canopyR * 0.35, canopyY); ctx.lineTo(px, py - 6);
+                    ctx.moveTo(px + canopyR - 4, canopyY); ctx.lineTo(px, py - 6);
+                    ctx.stroke();
+
+                    // Người nhảy dù
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.6; ctx.stroke();
+                    ctx.fillStyle = '#334155';
+                    drawRoundedRect(ctx, px - 5, py + 8, 10, 18, 4); ctx.fill();
+
+                    // Lực cản F_c (hướng lên) và Trọng lực P (hướng xuống)
+                    const fcLen = currentQ.isTerminal ? 52 : (44 + (canopyR - 42) * 1.1);
+                    drawArrow(ctx, px, canopyY - canopyR * 0.15, px, canopyY - canopyR * 0.15 - fcLen, '#10b981', 3.6, 9);
+                    ctx.fillStyle = '#059669';
+                    ctx.font = 'bold 11.5px Orbitron';
+                    ctx.fillText(currentQ.isTerminal ? 'F⃗_c = P' : 'F⃗_c tăng!', px + 10, canopyY - canopyR * 0.15 - fcLen + 14);
+
+                    drawArrow(ctx, px, py + 26, px, py + 26 + 52, '#e11d48', 3.6, 9);
+                    ctx.fillStyle = '#e11d48';
+                    ctx.fillText('P⃗ = mg', px + 10, py + 66);
+
+                    // Mũi tên chỉ chiều rơi bên phải
+                    drawArrow(ctx, w - 36, 46, w - 36, 108, ink, 2.6, 8);
+                    ctx.fillStyle = ink;
+                    ctx.font = 'bold 10px Nunito';
+                    ctx.fillText('Chiều rơi', w - 62, 36);
+
+                    ctx.fillStyle = subInk;
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.fillText(
+                        currentQ.isTerminal ? 'Đạt vận tốc giới hạn khi F_c = P ⇒ Hợp lực ∑F = 0 (rơi đều)' : 'Mở tán dù rộng ⇒ Tăng mạnh lực cản không khí để giảm tốc!',
+                        10, h - 10
+                    );
+
+                } else if (mode === 'airplane_flight') {
+                    // MÔ HÌNH 3 (CÂU 6 & BÀI 2 TỰ LUẬN): MÁY BAY BAY NGANG THẲNG ĐỀU VỚI 4 LỰC CÂN BẰNG
+                    // Luồng gió chạy ngang tạo lực nâng
+                    for (let gy = 30; gy <= h - 38; gy += 36) {
+                        ctx.save();
+                        ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(2, 132, 199, 0.25)';
+                        ctx.lineWidth = 1.6;
+                        ctx.setLineDash([14, 10]);
+                        ctx.lineDashOffset = simPhase * 28;
+                        ctx.beginPath(); ctx.moveTo(w - 14, gy); ctx.lineTo(14, gy); ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    const by = cy + Math.sin(simPhase * 1.6) * 4 + jitter;
+                    const bx = cx;
+
+                    // Thân máy bay
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.strokeStyle = dark ? '#e0f2fe' : '#0369a1';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(bx - 62, by);
+                    ctx.lineTo(bx + 46, by - 7);
+                    ctx.quadraticCurveTo(bx + 68, by - 4, bx + 74, by + 3);
+                    ctx.quadraticCurveTo(bx + 66, by + 10, bx + 46, by + 10);
+                    ctx.lineTo(bx - 62, by + 8);
+                    ctx.lineTo(bx - 74, by - 14);
+                    ctx.lineTo(bx - 60, by - 14);
+                    ctx.lineTo(bx - 48, by);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Cánh nghiêng
+                    ctx.fillStyle = '#0284c7';
+                    ctx.beginPath();
+                    ctx.moveTo(bx - 8, by + 4);
+                    ctx.lineTo(bx + 22, by + 4);
+                    ctx.lineTo(bx + 4, by + 24);
+                    ctx.lineTo(bx - 20, by + 24);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // 4 lực cân bằng theo từng phương
+                    drawArrow(ctx, bx, by - 8, bx, by - 64, '#10b981', 3.6, 9);
+                    ctx.fillStyle = '#059669'; ctx.font = 'bold 11.5px Orbitron';
+                    ctx.fillText('F⃗ nâng = P', bx + 10, by - 48);
+
+                    drawArrow(ctx, bx, by + 12, bx, by + 68, '#e11d48', 3.6, 9);
+                    ctx.fillStyle = '#e11d48';
+                    ctx.fillText('P⃗ (Trọng lượng)', bx + 10, by + 60);
+
+                    drawArrow(ctx, bx + 76, by + 2, bx + 126, by + 2, '#0284c7', 3.2, 8);
+                    ctx.fillStyle = '#0284c7';
+                    ctx.fillText('F⃗ đẩy', bx + 84, by - 10);
+
+                    drawArrow(ctx, bx - 66, by + 2, bx - 116, by + 2, '#f97316', 3.2, 8);
+                    ctx.fillStyle = '#ea580c';
+                    ctx.fillText('F⃗ cản', bx - 118, by - 10);
+
+                    ctx.fillStyle = subInk;
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.fillText('Bay ngang thẳng đều (∑F = 0): Lực nâng = Trọng lượng, Lực đẩy = Lực cản', 10, h - 10);
+
+                } else if (mode === 'hot_air_balloon') {
+                    // MÔ HÌNH 5 (CÂU 9): KHÍ CẦU LƠ LỬNG CÂN BẰNG (F_A = P)
+                    const bx = cx + jitter;
+                    const by = cy - 12 + Math.sin(simPhase * 1.4) * 7;
+
+                    // Đám mây trôi nhẹ
+                    ctx.fillStyle = dark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 255, 255, 0.9)';
+                    const cloudX = ((simPhase * 16) % (w + 90)) - 45;
+                    ctx.beginPath();
+                    ctx.arc(cloudX, 42, 16, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 18, 38, 20, 0, Math.PI * 2);
+                    ctx.arc(cloudX + 36, 44, 14, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Quả bóng khí cầu nhiều màu
+                    const balGrad = ctx.createRadialGradient(bx - 12, by - 14, 6, bx, by, 42);
+                    balGrad.addColorStop(0, '#fde047');
+                    balGrad.addColorStop(0.55, '#f97316');
+                    balGrad.addColorStop(1, '#e11d48');
+                    ctx.fillStyle = balGrad;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 38, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+                    // Dây treo & Giỏ khí cầu
+                    ctx.strokeStyle = dark ? '#cbd5e1' : '#475569'; ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(bx - 14, by + 35); ctx.lineTo(bx - 10, by + 54);
+                    ctx.moveTo(bx + 14, by + 35); ctx.lineTo(bx + 10, by + 54);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#b45309';
+                    drawRoundedRect(ctx, bx - 14, by + 54, 28, 18, 4); ctx.fill();
+
+                    // Hai lực cân bằng F_A (lên) và P (xuống)
+                    drawArrow(ctx, bx, by - 38, bx, by - 84, '#14b8a6', 3.6, 9);
+                    ctx.fillStyle = '#0d9488'; ctx.font = 'bold 11.5px Orbitron';
+                    ctx.fillText('F⃗_A (Lực đẩy)', bx + 10, by - 64);
+
+                    drawArrow(ctx, bx, by + 72, bx, by + 112, '#e11d48', 3.6, 9);
+                    ctx.fillStyle = '#e11d48';
+                    ctx.fillText('P⃗ (Trọng lực)', bx + 10, by + 104);
+
+                    ctx.fillStyle = subInk;
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.fillText('Khí cầu lơ lửng: Trọng lực P⃗ và lực đẩy Archimedes F⃗_A CÂN BẰNG nhau!', 10, h - 10);
+
+                } else {
+                    // MÔ HÌNH 4 (CÂU 1, 7, 8 & BÀI 3 TỰ LUẬN): BỂ CHẤT LƯU & LỰC ĐẨY ARCHIMEDES F_A = ρgV
+                    const waterTop = h * 0.46;
+
+                    // Nước trong bể có sóng sin mềm mại
+                    ctx.fillStyle = dark ? 'rgba(14, 165, 233, 0.25)' : 'rgba(56, 189, 248, 0.28)';
+                    ctx.beginPath();
+                    ctx.moveTo(14, h - 26);
+                    for (let wx = 14; wx <= w - 14; wx += 8) {
+                        const wy = waterTop + Math.sin(wx * 0.045 + simPhase * 2.2) * 3.5;
+                        ctx.lineTo(wx, wy);
+                    }
+                    ctx.lineTo(w - 14, h - 26);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Đường mặt nước sáng
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    for (let wx = 14; wx <= w - 14; wx += 8) {
+                        const wy = waterTop + Math.sin(wx * 0.045 + simPhase * 2.2) * 3.5;
+                        if (wx === 14) ctx.moveTo(wx, wy);
+                        else ctx.lineTo(wx, wy);
+                    }
+                    ctx.stroke();
+
+                    // Bọt khí nổi lên trong nước
+                    waterBubbles.forEach(b => {
+                        b.y -= b.spd;
+                        if (b.y < 0) { b.y = 1; b.x = Math.random(); }
+                        const bx = 24 + b.x * (w - 48);
+                        const by = waterTop + 8 + b.y * (h - waterTop - 38);
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.stroke();
+                    });
+
+                    // Thành bể kính
+                    ctx.strokeStyle = dark ? '#38bdf8' : '#0369a1';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(14, 34); ctx.lineTo(14, h - 26); ctx.lineTo(w - 14, h - 26); ctx.lineTo(w - 14, 34);
+                    ctx.stroke();
+
+                    // Khối gỗ nổi bồng bềnh chiếm thể tích phần chìm V
+                    const bob = Math.sin(simPhase * 1.8) * 4;
+                    const bw = 96, bh = 58;
+                    const bx = cx - bw / 2 + jitter;
+                    const by = waterTop - 22 + bob;
+
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.strokeStyle = '#b45309';
+                    ctx.lineWidth = 2.4;
+                    drawRoundedRect(ctx, bx, by, bw, bh, 8);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Tô nổi bật vùng phần chìm chiếm chỗ nước
+                    ctx.fillStyle = 'rgba(2, 132, 199, 0.25)';
+                    ctx.fillRect(bx + 2, waterTop, bw - 4, (by + bh) - waterTop - 2);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10.5px Orbitron';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(currentQ.volLabel || 'V chìm', cx + jitter, by + 18);
+                    ctx.fillStyle = '#78350f';
+                    ctx.font = 'bold 10px Nunito';
+                    ctx.fillText('Phần chìm', cx + jitter, by + bh - 10);
+                    ctx.textAlign = 'start';
+
+                    // Mũi tên lực đẩy Archimedes hướng lên & trọng lực hướng xuống
+                    drawArrow(ctx, cx + jitter, by + bh * 0.5, cx + jitter, by - 46, '#0d9488', 3.8, 10);
+                    ctx.fillStyle = '#0d9488';
+                    ctx.font = 'bold 12px Orbitron';
+                    ctx.fillText(currentQ.forceLabel || 'F⃗_A = ρgV', cx + 14, by - 26);
+
+                    drawArrow(ctx, cx + jitter, by + bh * 0.65, cx + jitter, by + bh + 40, '#e11d48', 3.4, 9);
+                    ctx.fillStyle = '#e11d48';
+                    ctx.fillText('P⃗', cx + 14, by + bh + 34);
+
+                    ctx.fillStyle = '#0369a1';
+                    ctx.font = 'bold 10.5px Orbitron';
+                    ctx.fillText('ρ = 1000 kg/m³', w - 122, waterTop + 20);
+
+                    ctx.fillStyle = subInk;
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.fillText('Lực đẩy Archimedes F_A = ρ·g·V luôn hướng thẳng đứng lên trên (N)', 12, h - 8);
+                }
+
+                // Hạt hiệu ứng nổ/thưởng
+                simSparks.forEach(sp => {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, sp.life);
+                    ctx.fillStyle = sp.color;
+                    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                    sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.035;
+                });
+                simSparks = simSparks.filter(sp => sp.life > 0);
+
+                simAnimFrame = requestAnimationFrame(render);
+            }
+            render();
+        }
+
+        window.addEventListener('resize', () => {
+            const screen = document.getElementById('hostQuestionScreen');
+            if (screen && !screen.classList.contains('hidden')) {
+                runAeroHydroCanvas('normal');
+            }
+        });
+
+        function getAeroRankTitle(altitude) {
+            if (altitude >= 800) return "👑 CƠ TRƯỞNG KHÍ ĐỘNG HỌC";
+            if (altitude >= 500) return "⭐ CHUYÊN GIA LỰC NÂNG ARCHIMEDES";
+            if (altitude >= 200) return "✈️ KỸ SƯ HẦM GIÓ CHUẨN";
+            return "🌊 TẬP SỰ CƠ HỌC CHẤT LƯU";
+        }
+
+        /* =========================================================================
+           LOGIC MÁY CHIẾU (HOST CONTROLLER)
+           ========================================================================= */
+        function initHostMode() {
+            isHost = true;
+            hideAllScreens();
+            document.getElementById('hostLobbyScreen').classList.remove('hidden');
+
+            roomPin = Math.floor(1000 + Math.random() * 9000).toString();
+            document.getElementById('hostPinDisplay').innerText = roomPin;
+            document.getElementById('headerLivePin').innerText = roomPin;
+            document.getElementById('headerPinBadge').classList.remove('hidden');
+
+            generateHostQrCode();
+
+            NetBus.init(roomPin, (msg) => {
+                if (msg && msg._sender === 'player') {
+                    handleHostIncomingData(msg.data);
+                }
+            });
+
+            const clientId = "host_ah10_" + roomPin + "_" + Math.random().toString(36).substring(2, 6);
+            createMqttClient(clientId, (client) => {
+                mqttClient = client;
+                mqttClient.subscribe(`aero_hydro/${roomPin}/player`, { qos: 0 });
+            }, (topic, message) => {
+                try {
+                    const data = JSON.parse(message.toString());
+                    handleHostIncomingData(data);
+                } catch(e) {}
+            });
+        }
+
+        function hostPublish(data) {
+            NetBus.publish(roomPin, { _sender: 'host', data: data });
+            if (mqttClient && mqttClient.connected) {
+                try {
+                    mqttClient.publish(`aero_hydro/${roomPin}/host`, JSON.stringify(data), { qos: 0 });
+                } catch(e) {}
+            }
+        }
+
+        function addDemoBots(count = 4) {
+            const presets = [
+                { name: "Cánh Nâng Siêu Âm", class: "10A1" },
+                { name: "Thủy Tĩnh Archimedes", class: "10A1" },
+                { name: "Khí Cầu Bình Lưu", class: "10A2" },
+                { name: "Tán Dù Giới Hạn", class: "10A2" }
+            ];
+            for (let i = 0; i < count; i++) {
+                const p = presets[i % presets.length];
+                const botId = "bot_" + (i + 1) + "_" + Math.random().toString(36).substring(2, 6);
+                handleHostIncomingData({
+                    type: 'PLAYER_JOIN',
+                    playerId: botId,
+                    name: p.name,
+                    className: p.class,
+                    isBot: true
+                });
+            }
+            showToast(`✓ Đã bổ sung ${count} phi đội Bot mẫu!`, true);
+        }
+
+        function clearDemoBots() {
+            hostState.players = {};
+            updateHostLobbyUI();
+            showToast("Đã làm mới danh sách phi đội!", true);
+        }
+
+        function updateHostLobbyUI() {
+            const count = Object.keys(hostState.players).length;
+            document.getElementById('hostPlayerCountNum').innerText = count;
+            const container = document.getElementById('hostPlayerListContainer');
+            const emptyMsg = document.getElementById('emptyPlayerMsg');
+            const startBtn = document.getElementById('hostStartBtn');
+
+            if (emptyMsg) emptyMsg.classList.toggle('hidden', count > 0);
+            if (startBtn) startBtn.disabled = (count === 0);
+
+            if (container) {
+                container.innerHTML = '';
+                Object.values(hostState.players).forEach((p, idx) => {
+                    const tag = document.createElement('div');
+                    tag.className = "px-3.5 py-1.5 rounded-xl bg-white border-2 border-sky-200 text-slate-800 font-bold text-xs flex items-center gap-2 shadow-sm";
+                    tag.style.animation = `optCascade 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) ${Math.min(idx * 0.05, 0.4)}s both`;
+                    tag.innerHTML = `<span>✈️</span> <span>${p.name}</span> <span class="text-sky-600">(${p.className})</span>`;
+                    container.appendChild(tag);
+                });
+            }
+        }
+
+        function handleHostIncomingData(data) {
+            if (!data || !data.type) return;
+
+            if (data.type === 'PLAYER_JOIN') {
+                const pId = data.playerId;
+                if (!pId) return;
+
+                if (!hostState.players[pId]) {
+                    hostState.players[pId] = {
+                        id: pId,
+                        name: data.name || "Phi công",
+                        className: data.className || "10A",
+                        isBot: Boolean(data.isBot),
+                        altitude: 0,
+                        score: 0,
+                        consecutiveWrong: 0,
+                        hazardState: 'normal',
+                        correctCount: 0,
+                        popCount: 0,
+                        currentAnswer: null,
+                        answerHistory: {}
+                    };
+                    Sound.tap();
+                    updateHostLobbyUI();
+                }
+
+                hostPublish({
+                    type: 'JOIN_ACK',
+                    playerId: pId,
+                    roomPin: roomPin
+                });
+
+                if (hostState.isGameStarted && !hostState.isFinished && !hostState.isRoundEnded) {
+                    hostPublish({
+                        type: 'QUESTION_START',
+                        qIndex: hostState.currentQIndex,
+                        playerId: pId
+                    });
+                }
+            } else if (data.type === 'PLAYER_ANSWER') {
+                const p = hostState.players[data.playerId];
+                if (p && p.currentAnswer === null && !hostState.isRoundEnded) {
+                    p.currentAnswer = data.choice;
+                    const q = QUESTIONS_DATA[hostState.currentQIndex];
+                    const isCorrect = (data.choice === q.correct);
+
+                    p.answerHistory[hostState.currentQIndex] = {
+                        choice: data.choice,
+                        isCorrect: isCorrect
+                    };
+
+                    let altGain = 0;
+                    if (isCorrect) {
+                        p.correctCount++;
+                        p.consecutiveWrong = 0;
+                        p.hazardState = 'normal';
+                        altGain = 100;
+                        p.altitude = Math.min(1000, p.altitude + 100);
+                        p.score += 100;
+                    } else {
+                        p.consecutiveWrong++;
+                        if (p.consecutiveWrong === 1) {
+                            p.hazardState = (hostState.currentQIndex % 2 === 0) ? 'warning_short' : 'warning_over';
+                            altGain = -25;
+                            p.altitude = Math.max(0, p.altitude - 25);
+                        } else {
+                            p.popCount++;
+                            p.hazardState = (p.hazardState === 'warning_short') ? 'pop' : 'spike';
+                            altGain = -75;
+                            p.altitude = Math.max(0, p.altitude - 75);
+                        }
+                    }
+
+                    const rankings = Object.values(hostState.players).sort((a, b) => b.altitude - a.altitude);
+                    const myRank = rankings.findIndex(item => item.id === p.id) + 1;
+
+                    hostPublish({
+                        type: 'ROUND_FEEDBACK',
+                        playerId: p.id,
+                        isCorrect: isCorrect,
+                        altGain: altGain,
+                        altitude: p.altitude,
+                        score: p.score,
+                        hazardState: p.hazardState,
+                        rank: myRank,
+                        militaryRank: getAeroRankTitle(p.altitude),
+                        totalPlayers: rankings.length
+                    });
+
+                    updateHostAnsweredCounter();
+                    renderHostLiveSquadGrid();
+
+                    const allPlayers = Object.values(hostState.players);
+                    const answeredCount = allPlayers.filter(pl => pl.currentAnswer !== null).length;
+                    if (answeredCount >= allPlayers.length && allPlayers.length > 0) {
+                        hostEndQuestionRound();
+                    }
+                }
+            }
+        }
+
+        function updateHostAnsweredCounter() {
+            const answered = Object.values(hostState.players).filter(pl => pl.currentAnswer !== null).length;
+            document.getElementById('hostAnsweredCount').innerText = answered;
+        }
+
+        function updateTimerVisuals(sec) {
+            const textEl = document.getElementById('hostTimerText');
+            const barEl = document.getElementById('hostTimerBar');
+            const ringEl = document.getElementById('hostTimerRing');
+            const wrapEl = document.getElementById('hostTimerWrap');
+
+            if (textEl) textEl.innerText = sec;
+            const pct = Math.max(0, sec / 30);
+            if (barEl) barEl.style.width = `${pct * 100}%`;
+            if (ringEl) {
+                const circumference = 169.65;
+                ringEl.style.strokeDashoffset = (circumference * (1 - pct)).toFixed(2);
+                ringEl.style.stroke = sec <= 5 ? '#ef4444' : (sec <= 12 ? '#f59e0b' : '#0ea5e9');
+            }
+            if (wrapEl) {
+                if (sec <= 5 && sec > 0) wrapEl.classList.add('timer-urgent');
+                else wrapEl.classList.remove('timer-urgent');
+            }
+        }
+
+        function hostStartGame() {
+            hostState.isGameStarted = true;
+            hostState.currentQIndex = 0;
+            hostPublish({ type: 'QUIZ_START' });
+            hostLoadQuestion();
+        }
+
+        function hostLoadQuestion() {
+            hideAllScreens();
+            document.getElementById('hostQuestionScreen').classList.remove('hidden');
+            document.getElementById('hostExplanationArea').classList.add('hidden');
+            const skipBtn = document.getElementById('hostSkipTimerBtn');
+            if (skipBtn) skipBtn.classList.remove('hidden');
+
+            document.getElementById('simWarningAlert').classList.add('hidden');
+            document.getElementById('simPopAlert').classList.add('hidden');
+            document.getElementById('simSpikeAlert').classList.add('hidden');
+            document.getElementById('simSuccessAlert').classList.add('hidden');
+
+            hostState.isRoundEnded = false;
+            const q = QUESTIONS_DATA[hostState.currentQIndex];
+
+            renderHeaderStepDots(hostState.currentQIndex);
+
+            document.getElementById('hostQCounterBadge').innerText = `CÂU ${hostState.currentQIndex + 1} / ${QUESTIONS_DATA.length}`;
+            document.getElementById('hostQCategory').innerText = q.category;
+            document.getElementById('hostQuestionTitle').innerText = q.title;
+
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`hostOptText${i}`).innerHTML = q.options[i];
+                const card = document.getElementById(`hostOptCard${i}`);
+                const badge = document.getElementById(`hostOptBadge${i}`);
+                const statWrap = document.getElementById(`hostOptStatWrap${i}`);
+                badge.classList.add('hidden');
+                statWrap.classList.add('hidden');
+                card.classList.remove('ring-4', 'ring-emerald-500', 'opacity-40', 'correct-pop', `opt-stagger-${i}`);
+                void card.offsetWidth;
+                card.classList.add(`opt-stagger-${i}`);
+            }
+
+            Object.values(hostState.players).forEach(p => {
+                p.currentAnswer = null;
+            });
+
+            document.getElementById('hostTotalPlayersCount').innerText = Object.keys(hostState.players).length;
+            document.getElementById('hostAnsweredCount').innerText = "0";
+
+            renderHostLiveSquadGrid();
+            refreshMathRender();
+
+            const players = Object.values(hostState.players);
+            const avgAlt = players.length > 0 ? Math.round(players.reduce((sum, p) => sum + p.altitude, 0) / players.length) : 0;
+            document.getElementById('hostAvgAltText').innerText = `${avgAlt} m`;
+            runAeroHydroCanvas('normal');
+
+            hostPublish({
+                type: 'QUESTION_START',
+                qIndex: hostState.currentQIndex
+            });
+
+            hostState.botTimers.forEach(t => clearTimeout(t));
+            hostState.botTimers = [];
+            const bots = Object.values(hostState.players).filter(p => p.isBot);
+            bots.forEach(bot => {
+                const delay = 2200 + Math.random() * 6800;
+                const isCorrect = Math.random() < 0.8;
+                const botChoice = isCorrect ? q.correct : (q.correct + 1) % 4;
+                const timer = setTimeout(() => {
+                    if (!hostState.isRoundEnded && bot.currentAnswer === null) {
+                        handleHostIncomingData({
+                            type: 'PLAYER_ANSWER',
+                            playerId: bot.id,
+                            choice: botChoice
+                        });
+                    }
+                }, delay);
+                hostState.botTimers.push(timer);
+            });
+
+            hostState.timer = 30;
+            updateTimerVisuals(hostState.timer);
+
+            clearInterval(hostState.timerInterval);
+            hostState.timerInterval = setInterval(() => {
+                hostState.timer--;
+                updateTimerVisuals(hostState.timer);
+                if (hostState.timer <= 5 && hostState.timer > 0) {
+                    Sound.timerTick();
+                }
+                if (hostState.timer <= 0) {
+                    hostEndQuestionRound();
+                }
+            }, 1000);
+        }
+
+        function hostEndQuestionRound() {
+            if (hostState.isRoundEnded) return;
+            hostState.isRoundEnded = true;
+            clearInterval(hostState.timerInterval);
+            const wrapEl = document.getElementById('hostTimerWrap');
+            if (wrapEl) wrapEl.classList.remove('timer-urgent');
+            const skipBtn = document.getElementById('hostSkipTimerBtn');
+            if (skipBtn) skipBtn.classList.add('hidden');
+
+            hostState.botTimers.forEach(t => clearTimeout(t));
+            hostState.botTimers = [];
+
+            const q = QUESTIONS_DATA[hostState.currentQIndex];
+            const players = Object.values(hostState.players);
+            const totalAnswered = Math.max(1, players.filter(p => p.currentAnswer !== null).length);
+
+            for (let i = 0; i < 4; i++) {
+                const card = document.getElementById(`hostOptCard${i}`);
+                const badge = document.getElementById(`hostOptBadge${i}`);
+                const statWrap = document.getElementById(`hostOptStatWrap${i}`);
+                const bar = document.getElementById(`hostOptBar${i}`);
+
+                const pickCount = players.filter(p => p.currentAnswer === i).length;
+                const pct = Math.round((pickCount / totalAnswered) * 100);
+                statWrap.classList.remove('hidden');
+                bar.style.width = `${pct}%`;
+
+                if (i === q.correct) {
+                    card.classList.add('ring-4', 'ring-emerald-500', 'correct-pop');
+                    badge.innerText = `✓ ĐÚNG (${pct}%)`;
+                    badge.classList.remove('hidden');
+                } else {
+                    card.classList.add('opacity-40');
+                }
+            }
+
+            let worstHazard = 'normal';
+            if (players.some(p => p.hazardState === 'pop')) worstHazard = 'pop';
+            else if (players.some(p => p.hazardState === 'spike')) worstHazard = 'spike';
+            else if (players.some(p => p.hazardState === 'warning_short')) worstHazard = 'warning_short';
+            else if (players.some(p => p.hazardState === 'warning_over')) worstHazard = 'warning_over';
+
+            const avgAlt = players.length > 0 ? Math.round(players.reduce((sum, p) => sum + p.altitude, 0) / players.length) : 0;
+            document.getElementById('hostAvgAltText').innerText = `${avgAlt} m`;
+
+            const canvas = document.getElementById('aeroHydroCanvas');
+            const rect = canvas ? canvas.getBoundingClientRect() : { width: 300, height: 240 };
+
+            if (worstHazard === 'pop') {
+                document.getElementById('simPopAlert').classList.remove('hidden');
+                triggerBurstSparks(rect.width / 2, rect.height / 2, ['#f43f5e', '#f59e0b', '#0ea5e9']);
+                Sound.stallBlast();
+            } else if (worstHazard === 'spike') {
+                document.getElementById('simSpikeAlert').classList.remove('hidden');
+                Sound.stallBlast();
+            } else if (worstHazard.startsWith('warning')) {
+                document.getElementById('simWarningAlert').classList.remove('hidden');
+                Sound.warningAlarm();
+            } else {
+                document.getElementById('simSuccessAlert').classList.remove('hidden');
+                triggerBurstSparks(rect.width / 2, rect.height / 2, ['#10b981', '#0ea5e9', '#14b8a6']);
+                Sound.correct();
+            }
+
+            runAeroHydroCanvas(worstHazard);
+
+            document.getElementById('hostExplanationText').innerHTML = q.explanation;
+            document.getElementById('hostExplanationArea').classList.remove('hidden');
+            refreshMathRender();
+        }
+
+        function renderHostLiveSquadGrid() {
+            const grid = document.getElementById('hostLiveSquadGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            Object.values(hostState.players).forEach(p => {
+                const card = document.createElement('div');
+                const isAnswered = p.currentAnswer !== null;
+                card.className = `px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center justify-between font-bold transition-all duration-300 ${
+                    isAnswered ? 'bg-sky-500/15 border-sky-400 text-main shadow-sm' : 'sub-surface text-muted'
+                }`;
+                card.innerHTML = `
+                    <span class="truncate max-w-[85px]">${isAnswered ? '✓' : '•'} ${p.name}</span>
+                    <span class="font-tech text-teal-600">${p.altitude}</span>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function hostShowLeaderboardScreen() {
+            hideAllScreens();
+            document.getElementById('hostLeaderboardScreen').classList.remove('hidden');
+
+            const sorted = Object.values(hostState.players).sort((a, b) => b.altitude - a.altitude);
+
+            document.getElementById('hostLeaderboardRoundTitle').innerText = `TOP PHI ĐỘI DẪN ĐẦU (SAU CÂU ${hostState.currentQIndex + 1})`;
+            const nextBtnText = document.getElementById('hostLeaderboardNextBtnText');
+            if (nextBtnText) {
+                nextBtnText.innerText = (hostState.currentQIndex + 1 >= QUESTIONS_DATA.length)
+                    ? "XEM TỔNG KẾT CHUNG CUỘC"
+                    : "CÂU HỎI TIẾP THEO";
+            }
+
+            [1, 2, 3].forEach(pos => {
+                const pl = sorted[pos - 1];
+                document.getElementById(`podiumName${pos}`).innerText = pl ? pl.name : "--";
+                document.getElementById(`podiumAlt${pos}`).innerText = pl ? `${pl.altitude} m` : "0 m";
+            });
+
+            const tbody = document.getElementById('hostTopTableBody');
+            tbody.innerHTML = '';
+            sorted.forEach((p, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = idx === 0 ? "bg-amber-500/12" : "transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-tech text-amber-600">#${idx + 1}</td>
+                    <td class="p-3 font-black text-main">✈️ ${p.name}</td>
+                    <td class="p-3 text-muted">${p.className}</td>
+                    <td class="p-3 text-center font-manga text-xs text-sky-600">${getAeroRankTitle(p.altitude)}</td>
+                    <td class="p-3 text-center font-tech text-teal-600">${p.correctCount}/${hostState.currentQIndex + 1}</td>
+                    <td class="p-3 text-right font-tech font-black text-sky-600">${p.altitude} m</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            hostPublish({
+                type: 'SHOW_LEADERBOARD',
+                rankings: sorted.map((pl, i) => ({
+                    rank: i + 1,
+                    name: pl.name,
+                    altitude: pl.altitude,
+                    score: pl.score
+                }))
+            });
+
+            Sound.tap();
+        }
+
+        function hostContinueToNextQuestion() {
+            hostState.botTimers.forEach(t => clearTimeout(t));
+            hostState.botTimers = [];
+            hostState.currentQIndex++;
+            if (hostState.currentQIndex >= QUESTIONS_DATA.length) {
+                hostShowFinalResults();
+            } else {
+                hostLoadQuestion();
+            }
+        }
+
+        function hostShowFinalResults() {
+            hostState.isFinished = true;
+            hideAllScreens();
+            document.getElementById('hostFinalScreen').classList.remove('hidden');
+
+            Sound.correct();
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 170, spread: 95, origin: { y: 0.6 } });
+            }
+
+            const sorted = Object.values(hostState.players).sort((a, b) => b.altitude - a.altitude);
+            const champ = sorted[0];
+
+            if (champ) {
+                document.getElementById('hostFinalChampionAnnounce').innerHTML = `
+                    Cơ trưởng xuất sắc nhất: <b class="text-sky-600 text-lg">${champ.name}</b> (${champ.className}) đạt độ cao <b>${champ.altitude} m</b> (${champ.correctCount}/${QUESTIONS_DATA.length} câu đúng)!
+                `;
+            }
+
+            const tbody = document.getElementById('hostFinalStatsTbody');
+            tbody.innerHTML = '';
+            sorted.forEach((p, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = idx === 0 ? "bg-amber-500/12" : "transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-tech text-amber-600">#${idx + 1}</td>
+                    <td class="p-3 font-black text-main">${p.name} ${idx === 0 ? '👑' : ''}</td>
+                    <td class="p-3 text-muted">${p.className}</td>
+                    <td class="p-3 text-center font-tech text-teal-600 font-black">${p.altitude} m</td>
+                    <td class="p-3 text-center font-tech text-sky-600">${p.correctCount}/${QUESTIONS_DATA.length}</td>
+                    <td class="p-3 text-center font-tech text-rose-500">${p.popCount}</td>
+                    <td class="p-3 text-right font-tech font-black text-emerald-600">${p.score}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            hostPublish({ type: 'QUIZ_FINISHED' });
+        }
+
+        function exportQuizExcel() {
+            const players = Object.values(hostState.players);
+            if (players.length === 0) {
+                showToast("Chưa có dữ liệu học sinh để xuất Excel!", false);
+                return;
+            }
+            const excelRows = players.map((p, idx) => ({
+                "STT": idx + 1,
+                "Tên Phi Đội / Học Sinh": p.name,
+                "Lớp": p.className,
+                "Độ Cao Đạt Được (m)": p.altitude,
+                "Danh Hiệu": getAeroRankTitle(p.altitude),
+                "Số Câu Đúng": `${p.correctCount}/${QUESTIONS_DATA.length}`,
+                "Số Lần Thất Tốc": p.popCount,
+                "Tổng Điểm": p.score
+            }));
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(excelRows);
+            XLSX.utils.book_append_sheet(wb, ws, "KetQua_Bai19_LucCanLucNang");
+            XLSX.writeFile(wb, "KetQua_TracNghiem_Bai19_LucCan_LucNang_VatLi10.xlsx");
+            showToast("✓ Đã tải xuống file Excel bảng điểm!", true);
+        }
+
+        function generateHostQrCode() {
+            const qrBox = document.getElementById('hostQrCodeBox');
+            const modalBox = document.getElementById('modalQrCodeBox');
+            if (!qrBox) return;
+            qrBox.innerHTML = '';
+            if (modalBox) modalBox.innerHTML = '';
+
+            document.getElementById('modalPinText').innerText = roomPin;
+            const joinUrl = window.location.origin + window.location.pathname + `?pin=${roomPin}`;
+
+            try {
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(qrBox, { text: joinUrl, width: 136, height: 136, colorDark: "#0284c7", colorLight: "#ffffff" });
+                    if (modalBox) {
+                        new QRCode(modalBox, { text: joinUrl, width: 210, height: 210, colorDark: "#0284c7", colorLight: "#ffffff" });
+                    }
+                }
+            } catch(e) {}
+        }
+
+        function copyJoinLink() {
+            try {
+                const url = window.location.origin + window.location.pathname + `?pin=${roomPin}`;
+                const el = document.createElement('textarea');
+                el.value = url;
+                el.setAttribute('readonly', '');
+                el.style.position = 'absolute';
+                el.style.left = '-9999px';
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+                showToast("✓ Đã sao chép đường dẫn vào phòng!", true);
+            } catch(e) {
+                showToast("Không thể sao chép tự động, vui lòng chép mã PIN!", false);
+            }
+        }
+
+        function openQrModal() { document.getElementById('qrModal').classList.remove('hidden'); }
+        function closeQrModal() { document.getElementById('qrModal').classList.add('hidden'); }
+
+        /* =========================================================================
+           LOGIC TAY CẦM ĐIỆN THOẠI HỌC SINH (PLAYER CONTROLLER)
+           ========================================================================= */
+        function initPlayerMode() {
+            isHost = false;
+            hideAllScreens();
+            document.getElementById('playerJoinScreen').classList.remove('hidden');
+
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('pin')) {
+                document.getElementById('playerPinInput').value = params.get('pin').trim();
+            }
+            const savedName = sessionStorage.getItem('aerohydro_saved_name');
+            const savedClass = sessionStorage.getItem('aerohydro_saved_class');
+            if (savedName) document.getElementById('playerNameInput').value = savedName;
+            if (savedClass) document.getElementById('playerClassInput').value = savedClass;
+        }
+
+        function playerJoinRoom() {
+            const pin = document.getElementById('playerPinInput').value.trim().replace(/\s+/g, '');
+            const name = document.getElementById('playerNameInput').value.trim();
+            const className = document.getElementById('playerClassInput').value.trim() || "10A";
+            const statusMsg = document.getElementById('playerConnectStatusMsg');
+            const submitBtn = document.getElementById('btnPlayerJoinSubmit');
+
+            if (!pin || !name) {
+                showToast("Vui lòng nhập Mã PIN và Tên phi đội!", false);
+                return;
+            }
+
+            roomPin = pin;
+            playerState.myName = name;
+            playerState.myClass = className;
+            playerState.altitude = 0;
+            playerState.score = 0;
+
+            sessionStorage.setItem('aerohydro_saved_name', name);
+            sessionStorage.setItem('aerohydro_saved_class', className);
+
+            document.getElementById('playerMyNameDisplay').innerText = `${name} (${className})`;
+            document.getElementById('playerNavName').innerText = name;
+            document.getElementById('playerAltHUD').innerText = "0 m";
+
+            statusMsg.innerText = "Đang kết nối vào Đài Kiểm Soát Khí Động Học...";
+            statusMsg.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            if (playerState.joinInterval) {
+                clearInterval(playerState.joinInterval);
+                playerState.joinInterval = null;
+            }
+
+            NetBus.init(roomPin, (msg) => {
+                if (msg && msg._sender === 'host') {
+                    handlePlayerIncomingData(msg.data);
+                }
+            });
+
+            const sendJoin = () => {
+                playerPublish({
+                    type: 'PLAYER_JOIN',
+                    playerId: playerState.playerId,
+                    name: playerState.myName,
+                    className: playerState.myClass
+                });
+            };
+
+            sendJoin();
+
+            const clientId = "pl_ah10_" + roomPin + "_" + playerState.playerId.slice(-6) + "_" + Math.random().toString(36).substring(2, 6);
+            if (mqttClient) try { mqttClient.end(true); } catch(e) {}
+
+            createMqttClient(clientId, (client) => {
+                mqttClient = client;
+                mqttClient.subscribe(`aero_hydro/${roomPin}/host`, { qos: 0 }, (err) => {
+                    if (!err) sendJoin();
+                });
+            }, (topic, message) => {
+                try {
+                    const data = JSON.parse(message.toString());
+                    handlePlayerIncomingData(data);
+                } catch(e) {}
+            });
+
+            let attempts = 0;
+            playerState.joinInterval = setInterval(() => {
+                attempts++;
+                if (attempts > 20) {
+                    clearInterval(playerState.joinInterval);
+                    playerState.joinInterval = null;
+                    statusMsg.innerText = "❌ Không tìm thấy phòng! Hãy kiểm tra lại Mã PIN trên máy chiếu.";
+                    submitBtn.disabled = false;
+                    return;
+                }
+                sendJoin();
+            }, 1000);
+        }
+
+        function playerPublish(data) {
+            NetBus.publish(roomPin, { _sender: 'player', data: data });
+            if (mqttClient && mqttClient.connected) {
+                try {
+                    mqttClient.publish(`aero_hydro/${roomPin}/player`, JSON.stringify(data), { qos: 0 });
+                } catch(e) {}
+            }
+        }
+
+        function handlePlayerIncomingData(data) {
+            if (!data || !data.type) return;
+
+            if (data.type === 'JOIN_ACK' && data.playerId === playerState.playerId) {
+                if (playerState.joinInterval) {
+                    clearInterval(playerState.joinInterval);
+                    playerState.joinInterval = null;
+                }
+                hideAllScreens();
+                document.getElementById('playerLobbyScreen').classList.remove('hidden');
+                Sound.tap();
+            } else if (data.type === 'QUESTION_START') {
+                if (data.playerId && data.playerId !== playerState.playerId) return;
+
+                hideAllScreens();
+                document.getElementById('playerGamepadScreen').classList.remove('hidden');
+                document.getElementById('playerSubmittedOverlay').classList.add('hidden');
+                document.getElementById('playerMcqContainer').classList.remove('hidden');
+
+                const q = QUESTIONS_DATA[data.qIndex || 0];
+                document.getElementById('playerQCounter').innerText = `CÂU ${(data.qIndex || 0) + 1} / ${QUESTIONS_DATA.length}`;
+                document.getElementById('playerQuestionTitle').innerText = q.title;
+
+                for (let i = 0; i < 4; i++) {
+                    document.getElementById(`playerOptText${i}`).innerHTML = q.options[i];
+                    document.getElementById(`playerBtn${i}`).disabled = false;
+                }
+
+                playerState.selectedChoice = null;
+
+                let timer = 30;
+                document.getElementById('playerTimerText').innerText = `${timer}s`;
+                clearInterval(playerState.timerInterval);
+                playerState.timerInterval = setInterval(() => {
+                    timer--;
+                    if (timer >= 0) {
+                        document.getElementById('playerTimerText').innerText = `${timer}s`;
+                    } else {
+                        clearInterval(playerState.timerInterval);
+                    }
+                }, 1000);
+
+                refreshMathRender();
+            } else if (data.type === 'ROUND_FEEDBACK' && data.playerId === playerState.playerId) {
+                clearInterval(playerState.timerInterval);
+                hideAllScreens();
+                document.getElementById('playerFeedbackScreen').classList.remove('hidden');
+
+                playerState.altitude = data.altitude;
+                playerState.score = data.score;
+                document.getElementById('playerAltHUD').innerText = `${data.altitude} m`;
+
+                const title = document.getElementById('playerFeedbackTitle');
+                const gain = document.getElementById('playerFeedbackGain');
+                const icon = document.getElementById('playerFeedbackIcon');
+
+                if (data.isCorrect) {
+                    Sound.correct();
+                    icon.innerText = "✈️✨";
+                    title.innerText = "LỰC NÂNG CHUẨN XÁC!";
+                    title.className = "text-lg sm:text-xl font-anime-title font-black text-emerald-600 uppercase";
+                    gain.innerText = `+${data.altGain} m • Cất cánh ổn định trong dòng chất lưu!`;
+                } else {
+                    if (data.hazardState === 'pop' || data.hazardState === 'spike') {
+                        Sound.stallBlast();
+                        icon.innerText = "💥";
+                        title.innerText = "THẤT TỐC MẤT LỰC NÂNG!";
+                        title.className = "text-lg sm:text-xl font-anime-title font-black text-rose-600 uppercase";
+                        gain.innerText = `${data.altGain} m • Sai liên tiếp làm mất độ cao bay!`;
+                    } else {
+                        Sound.warningAlarm();
+                        icon.innerText = "⚠️";
+                        title.innerText = "NHIỄU ĐỘNG CHẤT LƯU!";
+                        title.className = "text-lg sm:text-xl font-anime-title font-black text-amber-600 uppercase";
+                        gain.innerText = `${data.altGain} m • Kiểm tra lại F_cản và F_A = ρgV!`;
+                    }
+                }
+
+                document.getElementById('playerMyRankNum').innerText = `#${data.rank || '--'}`;
+                document.getElementById('playerTotalPlayersBadge').innerText = `/ ${data.totalPlayers || '--'} đội`;
+                document.getElementById('playerRankHUD').innerText = `#${data.rank || '--'}`;
+                document.getElementById('playerRankStatusText').innerText = data.militaryRank || getAeroRankTitle(data.altitude);
+            } else if (data.type === 'SHOW_LEADERBOARD') {
+                hideAllScreens();
+                document.getElementById('playerLeaderboardScreen').classList.remove('hidden');
+
+                const container = document.getElementById('playerTopListContainer');
+                if (container && data.rankings) {
+                    container.innerHTML = '';
+                    let myRankInBoard = null;
+                    data.rankings.forEach(pl => {
+                        const row = document.createElement('div');
+                        const isMe = (pl.name === playerState.myName);
+                        if (isMe) myRankInBoard = pl.rank;
+
+                        row.className = `p-2.5 rounded-xl border flex items-center justify-between text-xs font-bold ${
+                            isMe ? 'bg-sky-500/15 border-sky-400 text-main shadow-sm' : 'sub-surface text-muted'
+                        }`;
+                        row.innerHTML = `
+                            <div class="flex items-center gap-2">
+                                <span class="font-tech text-amber-600">#${pl.rank}</span>
+                                <span class="font-black text-main">${pl.name}</span>
+                            </div>
+                            <span class="font-tech text-teal-600">${pl.altitude} m</span>
+                        `;
+                        container.appendChild(row);
+                    });
+
+                    document.getElementById('playerMobileMyRankSummary').innerText = `${myRankInBoard ? '#' + myRankInBoard : 'Ngoài bảng'} (${playerState.altitude} m)`;
+                }
+            } else if (data.type === 'QUIZ_FINISHED') {
+                clearInterval(playerState.timerInterval);
+                hideAllScreens();
+                document.getElementById('playerLobbyScreen').classList.remove('hidden');
+                document.getElementById('playerMyNameDisplay').innerText = `Hoàn thành hành trình bay: ${playerState.altitude} m!`;
+            }
+        }
+
+        function playerSubmitAnswer(choiceIdx) {
+            if (playerState.selectedChoice !== null) return;
+            playerState.selectedChoice = choiceIdx;
+
+            const labels = ['A', 'B', 'C', 'D'];
+            document.getElementById('playerMcqContainer').classList.add('hidden');
+            document.getElementById('playerSubmittedOverlay').classList.remove('hidden');
+            document.getElementById('playerSubmittedLabel').innerText = `Đã khóa phương án [${labels[choiceIdx]}]!`;
+
+            Sound.tap();
+
+            playerPublish({
+                type: 'PLAYER_ANSWER',
+                playerId: playerState.playerId,
+                choice: choiceIdx
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            refreshMathRender();
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('pin')) {
+                initPlayerMode();
+            }
+        });
+    </script>
+</body>
+</html>
